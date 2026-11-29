@@ -153,6 +153,13 @@ protectedApi.route('/', search)
 
 app.route('/api', protectedApi)
 
+// FEAT-072: the authz spec derives its route list from the app itself, so a new
+// route is probed with no one remembering to add it. Behind the /api/test/*
+// gate above (404 unless DAYBOOK_TEST), like every other test route.
+app.get('/api/test/routes', (c) =>
+  c.json(app.routes.filter((r) => r.method !== 'ALL').map((r) => ({ method: r.method, path: r.path }))),
+)
+
 // Any /api path that matched no route. Non-API, non-/assets/ paths never
 // reach the Worker at all.
 app.notFound((c) => c.json({ error: 'not found' }, 404))

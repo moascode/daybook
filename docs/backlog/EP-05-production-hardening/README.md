@@ -38,7 +38,7 @@ design describes the control but gives it no phase.
 | [BUG-016](BUG-016-push-upsert-reassign.md) | Push-subscription upsert can reassign another user's endpoint | P0 | — | S | **Shipped** |
 | [BUG-017](BUG-017-actions-pinned-by-tag.md) | GitHub Actions pinned by tag in jobs holding Cloudflare credentials | P0 | — | S | **Shipped** |
 | [FEAT-071](FEAT-071-origin-content-type-check.md) | Reject cross-origin and non-JSON writes | P0 | — | S | **Shipped** |
-| [FEAT-072](FEAT-072-deny-by-default-authz-spec.md) | CI spec: every route denies another user's records | — | — | M | **Yes** |
+| [FEAT-072](FEAT-072-deny-by-default-authz-spec.md) | CI spec: every route denies another user's records | — | — | M | **Shipped** |
 | [FEAT-073](FEAT-073-access-expiry-client.md) | Client recovers when the Access session expires | P1 | — | S | **Yes** — prerequisite for the gate |
 | [FEAT-074](FEAT-074-cloudflare-access-gate.md) | Cloudflare Access in front of the app, JWT validated | P1 | FEAT-073 | M | **Yes, if both §3.1 checks pass** |
 | [FEAT-075](FEAT-075-session-cookie-hardening.md) | Session cookie: `__Host-` prefix and `SameSite=Strict` | P2 | — | S | **Yes** |
