@@ -87,7 +87,7 @@ this backlog exists to answer.
 | [BUG-014](EP-05-production-hardening/BUG-014-spa-no-security-headers.md) | Bug | SPA document ships with no security headers and no CSP | **Yes** — P0 |
 | [BUG-015](EP-05-production-hardening/BUG-015-self-settle-routes.md) | Bug | Debtor can mark their own split settled or unsettled | **Shipped** — routes removed |
 | [BUG-016](EP-05-production-hardening/BUG-016-push-upsert-reassign.md) | Bug | Push-subscription upsert can reassign another user's endpoint | **Shipped** — foreign endpoint now 409 |
-| [BUG-017](EP-05-production-hardening/BUG-017-actions-pinned-by-tag.md) | Bug | GitHub Actions pinned by tag in jobs holding Cloudflare credentials | **Yes** — P0 |
+| [BUG-017](EP-05-production-hardening/BUG-017-actions-pinned-by-tag.md) | Bug | GitHub Actions pinned by tag in jobs holding Cloudflare credentials | **Shipped** — pinned to SHAs, gated in flow-checks |
 | [FEAT-071](EP-05-production-hardening/FEAT-071-origin-content-type-check.md) | Feature | Reject cross-origin and non-JSON writes | **Yes** — P0 |
 | [FEAT-072](EP-05-production-hardening/FEAT-072-deny-by-default-authz-spec.md) | Feature | CI spec: every route denies another user's records | **Yes** — unphased |
 | [FEAT-073](EP-05-production-hardening/FEAT-073-access-expiry-client.md) | Feature | Client recovers when the Access session expires | **Yes** — P1 |

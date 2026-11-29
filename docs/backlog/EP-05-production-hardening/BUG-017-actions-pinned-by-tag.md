@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Severity:** medium · **Phase:** P0 · **Size:** S
+> **Status:** Archived (shipped) · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Severity:** medium · **Phase:** P0 · **Size:** S
 
 # BUG-017 — GitHub Actions pinned by tag in jobs holding Cloudflare credentials
 
@@ -23,4 +23,6 @@ is not followed by a 40-hex SHA. A release run after the change completes.
 
 **Out of scope.** GitHub and Cloudflare account 2FA and branch protection — owner account settings, not code.
 
-**Still needed?** **Yes** — the cheapest T7 control there is.
+**Shipped.** All `uses:` in `ci.yml` and `release.yml` pinned to SHAs with a `# vX.Y.Z` comment; `scripts/flow-checks.sh` fails on any unpinned `uses:`. The release-run check happens on the next tag.
+
+**Still needed?** No (was: yes — the cheapest T7 control there is.)
