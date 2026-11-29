@@ -36,19 +36,28 @@ fail-closed check locks both users out. Owner step C does this.
 
 Read-only; change nothing.
 
-1. Cloudflare dashboard → **Workers & Pages** → **daybook** → **Settings** →
-   **Domains & Routes**.
-2. On the `workers.dev` row, look for an option to enable **Cloudflare Access**.
+1. Cloudflare dashboard → **Workers & Pages** → **daybook** → **Domains** tab →
+   **Worker URL** card.
+2. On the **Production** row (`daybook.moascode.workers.dev`), look for an
+   **Enable Access** link.
 3. Tell the agent: **offered** or **not offered**. Not offered → this item and
    FEAT-073 are dropped, and P2–P5 become the outer wall
    ([design §3.1](design.md#31-edge-gate-cloudflare-access)).
+
+**Result (owner, 2026-11-29): offered.** The Production row reads "Anyone with
+this URL can visit. Enable Access →". The same card shows a second row,
+**Preview** `*-daybook.moascode.workers.dev`, also enabled and also public.
+Preview URLs serve other Worker versions against the same bindings, so once
+Access covers only Production they would bypass the gate. This item therefore
+also turns Preview URLs off: `preview_urls = false` in `wrangler.toml`, so a
+deploy cannot switch them back on, plus step C.4 below.
 
 ### B. §3.1 check 2 — does the login work in the iPhone app? (after FEAT-073 is released)
 
 A short trial. Access goes back off at the end, because the release smoke test
 cannot get through it until this item ships.
 
-1. On the `workers.dev` row from step A, **enable Cloudflare Access**.
+1. On the **Production** row from step A, click **Enable Access**.
 2. **Zero Trust** → **Access** → **Applications** → open the application it
    created → **Policies**: one **Allow** policy, **Include → Emails** → the two
    users' addresses. Login method: **One-time PIN**.
@@ -64,7 +73,7 @@ cannot get through it until this item ships.
 6. Note the application's **Application Audience (AUD) tag** (application →
    Overview) and your **team domain** (`<team>.cloudflareaccess.com`). Neither
    is secret; give both to the agent, which puts them in `wrangler.toml` `[vars]`.
-7. Back on the `workers.dev` row, **disable Cloudflare Access**.
+7. Back on the Production row, **disable Access** again.
 8. Tell the agent: **pass** (steps 4 and 5 worked) or **fail** and what you saw.
    Fail on step 4 → this item is dropped.
 
@@ -78,8 +87,9 @@ cannot get through it until this item ships.
    **New repository secret**: `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`.
 3. In the Access application from step B, add a policy: action **Service Auth**,
    **Include → Service Token** → `daybook-release-smoke`.
-4. Re-enable Cloudflare Access on the `workers.dev` row, and check the
-   `api/capture` bypass application is still there.
+4. Re-enable Access on the Production row, and check the `api/capture` bypass
+   application is still there. Turn the **Preview** row's toggle **off**
+   (nothing in CI or release uses preview URLs).
 5. Check the AUD tag is unchanged from step B; if it changed, give the agent the
    new one before tagging.
 6. Tell the agent **done**; it then tags the release.
@@ -89,6 +99,7 @@ cannot get through it until this item ships.
 - A valid assertion for an allowed email reaches the route.
 - `/api/capture/*` with a capture token works with no assertion; a session cookie there is still rejected (existing `77-capture-tokens.spec.ts`).
 - `/api/health` without an assertion or service token is rejected like any other route.
+- `wrangler.toml` sets `preview_urls = false`.
 - The release smoke test passes using the service token.
 
 **Depends on.** FEAT-073 (client expiry handling must be live first).
