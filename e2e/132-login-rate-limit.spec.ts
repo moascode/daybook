@@ -6,7 +6,8 @@ import { test, expect } from '@playwright/test'
 
 const LIMIT = 10
 let seq = 0
-const ipHeader = () => ({ 'CF-Connecting-IP': `10.132.${Date.now() % 250}.${++seq % 250}` })
+// Origin is repeated: per-context headers replace the config-level ones (FEAT-071).
+const ipHeader = () => ({ Origin: `http://localhost:${process.env.E2E_PORT || '5173'}`, 'CF-Connecting-IP': `10.132.${Date.now() % 250}.${++seq % 250}` })
 
 test('login over the limit returns 429 and the form says so', async ({ page }) => {
   const headers = ipHeader()

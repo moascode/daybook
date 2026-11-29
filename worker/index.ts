@@ -19,6 +19,7 @@ import { notifications } from './routes/notifications.ts'
 import { search } from './routes/search.ts'
 import { runDigest, runReminders } from './scheduled.ts'
 import { test } from './routes/test.ts'
+import { requestIntegrity } from './lib/request-integrity.ts'
 
 // ─────────────────────────────────────────────────────────────
 // Daybook Worker — the Cloudflare-side replacement for server/index.ts.
@@ -58,6 +59,9 @@ app.use(
     referrerPolicy: 'strict-origin-when-cross-origin',
   }),
 )
+
+// FEAT-071: Origin + Content-Type checks on every /api write, before any route.
+app.use('/api/*', requestIntegrity)
 
 // Public routes (no auth required).
 app.route('/api', health)
