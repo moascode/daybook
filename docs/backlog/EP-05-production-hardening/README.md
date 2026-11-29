@@ -90,7 +90,9 @@ on 2026-11-29. Each is recorded in the item it unblocks.
 ## Still blocked on the owner
 
 Setup that only the owner can do. Agents have no Cloudflare access and do not
-create or paste secrets.
+create or paste secrets. Step-by-step instructions, and when each step is due, are
+in the *Owner steps* section of FEAT-074, FEAT-079, FEAT-083 and FEAT-085;
+the agent building each item stops and asks the owner at that point.
 
 | Gate | Blocks |
 |---|---|
