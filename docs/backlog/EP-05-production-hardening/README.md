@@ -16,6 +16,13 @@ them in a status-section list.
 - **BUG-004 is cleanup on a retired machine.** It is a reasonable candidate for
   `Dropped`.
 
+## Design
+
+[design.md](design.md) is the authentication and access security design
+(owner decision, 2026-11-29): stay on Cloudflare, put Cloudflare Access in
+front of the app, use passkeys only, and roll out in phases P0–P5. Its P0 phase
+absorbs BUG-001.
+
 ## Items
 
 | ID | Title | Still needed? |
