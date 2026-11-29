@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LogOut, User, KeyRound } from 'lucide-react'
 import { api } from '@/lib/api'
+import { unsubscribePushForLogout } from '@/lib/push'
 import { errorMessage } from '@/lib/utils'
 import { useAppStore } from '@/stores/app.store'
 import { useToastStore } from '@/stores/toast.store'
@@ -21,6 +22,7 @@ export function ProfileSettings() {
   const { addToast } = useToastStore()
 
   async function handleLogout() {
+    await unsubscribePushForLogout()
     await api.post('/auth/logout')
     setDbReady(false)
     setUser(null)

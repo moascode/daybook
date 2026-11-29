@@ -37,7 +37,6 @@ interface UserRow {
 // Usernames are case-insensitive — store and compare lowercase.
 const normalizeUsername = (raw: unknown): string => String(raw ?? '').trim().toLowerCase()
 
-/** Signup is closed unless explicitly enabled (blocker 4.2). */
 /**
  * Per-IP login limit (BUG-001). Signup is closed in production (403 before any work) and the e2e suite signs up hundreds of users from one IP, so it is deliberately not metered. Cloudflare sets
  * CF-Connecting-IP and overwrites any client-supplied value at the edge, so it
@@ -47,12 +46,19 @@ const normalizeUsername = (raw: unknown): string => String(raw ?? '').trim().toL
  */
 async function loginLimited(c: Context<AppEnv>): Promise<Response | null> {
   const ip = c.req.header('cf-connecting-ip') ?? 'unknown'
-  const { success } = await c.env.LOGIN_LIMITER.limit({ key: `auth:${ip}` })
+  let success = true
+  try {
+    ;({ success } = await c.env.LOGIN_LIMITER.limit({ key: `auth:${ip}` }))
+  } catch (err) {
+    // Fail open: a broken limiter must not lock everyone out of a live app.
+    console.error('LOGIN_LIMITER unavailable, allowing login', err)
+  }
   if (success) return null
   c.header('Retry-After', '60')
   return c.json({ error: 'too many attempts, try again in a minute' }, 429)
 }
 
+/** Signup is closed unless explicitly enabled (blocker 4.2). */
 const signupAllowed = (env: AppEnv['Bindings']): boolean => env.DAYBOOK_ALLOW_SIGNUP === 'true'
 
 // POST /api/auth/signup — create a user, seed their defaults, log them in.

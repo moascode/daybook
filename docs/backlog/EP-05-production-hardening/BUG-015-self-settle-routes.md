@@ -29,3 +29,5 @@ the existing settlement specs still pass.
 **Shipped.** Both routes deleted; `e2e/130-self-settle-routes-gone.spec.ts` asserts 404.
 
 **Still needed?** No (was: yes — a money-integrity hole between the two users (threat T6).)
+
+**Note.** `server/routes/settlements.ts` (retired Mac) still has the legacy routes and is deliberately untouched — `server/` gets no feature work.
