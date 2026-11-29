@@ -6,7 +6,7 @@
 `DATA_KEY` Worker secret and is write-only from the UI ([design §3.4](design.md#34-secrets-at-rest)). Today it is
 plaintext, masked on read.
 
-**Owner setup first:** set the `DATA_KEY` secret in Cloudflare. No Anthropic call is added (CLAUDE.md rule 12). The design assigns this no rollout phase.
+**Owner setup first:** set the `DATA_KEY` secret in Cloudflare. No Anthropic call is added (CLAUDE.md rule 12). The design assigns this no rollout phase; it stays unphased and ships early (decided 2026-11-29).
 
 **Acceptance (e2e).**
 - After saving a key, the stored `settings` value is not the key and differs on each save (random IV).

@@ -46,7 +46,7 @@ design describes the control but gives it no phase.
 | [FEAT-077](FEAT-077-auth-events-audit.md) | `auth_events` audit log with 12-month purge | P2 | FEAT-076 | M | **Yes** — schema |
 | [FEAT-078](FEAT-078-security-page-sessions.md) | Settings → Security: session list, revoke, sign out everywhere | P2 | FEAT-076, FEAT-077 | M | **Yes** |
 | [FEAT-079](FEAT-079-high-risk-push-alerts.md) | Push alerts for high-risk auth events | P2 | FEAT-077, BUG-016 | S | **Yes**, once push secrets are set |
-| [FEAT-080](FEAT-080-passkeys.md) | Passkey registration and login, alongside passwords | P3 | FEAT-076–079 | L | **Yes** — schema + unapproved package |
+| [FEAT-080](FEAT-080-passkeys.md) | Passkey registration and login, alongside passwords | P3 | FEAT-076–079 | L | **Yes** — schema; package approved |
 | [FEAT-081](FEAT-081-step-up-reauth.md) | Step-up re-authentication for sensitive operations | P3 | FEAT-080 | M | **Yes** |
 | [FEAT-082](FEAT-082-recovery-codes.md) | Recovery codes and enrolment-only sessions | P4 | FEAT-079, FEAT-080, FEAT-081 | M | **Yes** — schema |
 | [FEAT-083](FEAT-083-break-glass-enrolment.md) | Break-glass enrolment workflow | P4 | FEAT-082 | M | **Yes** — schema |
@@ -58,7 +58,7 @@ design describes the control but gives it no phase.
 **Schema items** (each needs owner sign-off on its migration, CLAUDE.md rule 3):
 FEAT-076, FEAT-077, FEAT-080, FEAT-082, FEAT-083, FEAT-084. FEAT-086 is a
 destructive data migration, not a schema change, and needs sign-off too.
-**Package:** only FEAT-080 (`@simplewebauthn/*`, unapproved, CLAUDE.md rule 2).
+**Package:** only FEAT-080 (`@simplewebauthn/*`, approved by the owner 2026-11-29).
 
 ## Suggested build order
 
@@ -66,7 +66,7 @@ destructive data migration, not a schema change, and needs sign-off too.
    FEAT-071, then BUG-014 (last of the six — the CSP needs a violation sweep).
 2. **FEAT-072** — the authorization spec, before the P2–P4 routes arrive.
 3. **FEAT-084, FEAT-085** — small, unphased, any time.
-4. **FEAT-073**, then the owner runs the two §3.1 checks and settles decision 4,
+4. **FEAT-073**, then the owner runs the two §3.1 checks and sets up Access,
    then **FEAT-074**. If a §3.1 check fails, FEAT-074 is dropped and the rest
    proceeds as the outer wall.
 5. **P2:** FEAT-075 → FEAT-076 → FEAT-077 → FEAT-078 → FEAT-079.
@@ -74,52 +74,53 @@ destructive data migration, not a schema change, and needs sign-off too.
 7. **P4:** FEAT-082 → FEAT-083.
 8. **P5:** both users enrol two passkeys and store codes → FEAT-086.
 
-## Blocked on owner
+## Owner decisions
 
-From [design §8](design.md#8-open-decisions-owner):
+All five [design §8](design.md#8-open-decisions-owner) decisions were answered
+on 2026-11-29. Each is recorded in the item it unblocks.
 
-| # | Decision | Blocks |
-|---|---|---|
-| 1 | Session lifetimes: 7 days idle / 30 days absolute? | FEAT-076, and so all of P2–P5 |
-| 2 | Does redeeming a recovery code revoke every other session? | FEAT-082 |
-| 3 | Hardware security keys as each user's second passkey? | Nothing — FEAT-080's page copy only |
-| 4 | `/api/health` bypass, or an Access service token for the smoke test? | FEAT-074 |
-| 5 | Approve `@simplewebauthn/server` and `/browser`? | FEAT-080, and so FEAT-081–083, FEAT-086 |
+| # | Decision | Answer | Item |
+|---|---|---|---|
+| 1 | Session lifetimes | 7 days idle, 30 days absolute | FEAT-076 |
+| 2 | Recovery code revokes other sessions? | Yes, all of them | FEAT-082 |
+| 3 | Hardware keys as the second passkey? | Optional, suggested in the page copy | FEAT-080 |
+| 4 | Smoke-test path once Access is on | Access service token; no `/api/health` bypass | FEAT-074 |
+| 5 | `@simplewebauthn/server` and `/browser` | Approved | FEAT-080 |
 
-Plus the non-decision gates: the two §3.1 checks (FEAT-074), the
-`break-glass` environment and D1-only token (FEAT-083), the `DATA_KEY` secret
-(FEAT-085), and the push secrets (FEAT-079, operationally).
+## Still blocked on the owner
+
+Setup that only the owner can do. Agents have no Cloudflare access and do not
+create or paste secrets.
+
+| Gate | Blocks |
+|---|---|
+| The two §3.1 checks: Access is available on `workers.dev`, and its login completes inside the standalone iOS PWA | FEAT-074 |
+| Enable the Access application, create the service token, add it as a CI secret | FEAT-074 |
+| `break-glass` GitHub environment with the owner as required reviewer, plus a D1-only Cloudflare token | FEAT-083 |
+| `DATA_KEY` Worker secret | FEAT-085 |
+| The two push secrets (`docs/guides/push-setup.md`) | FEAT-079, operationally |
+| Sign-off on each schema migration when its item is ready (CLAUDE.md rule 3), and on FEAT-086's nulling migration | FEAT-076, 077, 080, 082, 083, 084, 086 |
+| Both users enrol two passkeys and store their recovery codes | FEAT-086 |
 
 ## Design questions
 
-Found while cutting the items. The design was not changed; each is a question
-for the owner, and the named item must not start until it is answered.
+Found while cutting the items, and answered by the owner on 2026-11-29. The
+design itself was not changed; each answer is recorded in the named item.
 
-1. **Origin check vs clients that send no `Origin`** (FEAT-071). §3.6 says
-   *every* non-GET request. iOS Shortcuts on `/api/capture/*` send none. Exempt
-   the capture surface, or treat a missing `Origin` as allowed?
-2. **Content-Type on bodyless writes** (FEAT-071). `src/lib/api.ts` sends
-   `Content-Type` only with a body, so `DELETE` and bodyless `POST`s carry none.
-   Does the JSON requirement apply only to requests with a body?
-3. **CSP has no `img-src` / `style-src`** (BUG-014). `default-src 'self'` then
-   blocks `blob:`/`data:` images and `style` attributes set via `setAttribute`.
-   Widen on evidence, or is the omission deliberate?
-4. **What does `SESSION_SECRET` key?** (FEAT-076). With opaque ids stored as
-   SHA-256, sessions need no secret. Is it the HMAC key for the §3.2 stateless
-   challenges, and so belongs with FEAT-080?
-5. **Step-up for a password-only user during P3** (FEAT-081). Passwords and
-   passkeys coexist in P3, but step-up requires a passkey assertion. Does a user
-   with no passkey get blocked from the guarded operations, or step up with a
-   password until P5? Also: should `POST /auth/change-password` be guarded?
-6. **"Deleting an account"** (FEAT-081). Wallet account (`DELETE /accounts/:id`
-   exists) or user account (no route exists)?
-7. **Unphased controls.** §3.2's capture-token expiry, §3.4's Anthropic-key
-   encryption and §3.7's authorization spec appear in no §6 phase. Filed as
-   FEAT-084, FEAT-085, FEAT-072 with no phase.
-8. **Rate limits: P0 vs §3.6.** P0 says "login rate limit"; §3.6 says every
-   unauthenticated endpoint. Read as: BUG-001 covers login/signup now, and each
-   later endpoint's item brings its own limit.
-9. **P5 is "Schema: none"** in §6, but nulling `password_hash` is a destructive
-   data migration. Flagged for sign-off in FEAT-086.
-10. **Testing the Access gate** (FEAT-074). CI cannot run real Access. The item
-    assumes a test JWKS under `DAYBOOK_TEST`; the design does not say.
+1. **No `Origin` header from iOS Shortcuts** (FEAT-071): `/api/capture/*` is
+   exempt, and a missing `Origin` is rejected everywhere else.
+2. **Content-Type on bodyless writes** (FEAT-071): the JSON check applies only
+   to requests that carry a body.
+3. **CSP has no `img-src` / `style-src`** (BUG-014): start strict, widen only
+   on evidence, and record why.
+4. **`SESSION_SECRET`** (FEAT-076 → FEAT-080): it keys the stateless passkey
+   challenges. Sessions are stored as plain SHA-256.
+5. **Step-up before a user has a passkey** (FEAT-081): password step-up until
+   P5. `POST /auth/change-password` is guarded too.
+6. **"Deleting an account"** (FEAT-081): a wallet account, `DELETE /accounts/:id`.
+7. **Unphased controls** (FEAT-072, FEAT-084, FEAT-085): stay unphased and ship
+   early. FEAT-072 goes right after P0.
+8. **Rate limits** (BUG-001): one limit per item, not one global limiter.
+9. **Nulling `password_hash`** (FEAT-086): signed off when the item is ready,
+   not in advance.
+10. **Testing the Access gate** (FEAT-074): a test JWKS under `DAYBOOK_TEST`.

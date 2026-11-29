@@ -22,7 +22,8 @@ response ([design §5](design.md#5-known-gaps-today-from-the-2026-11-29-review))
 and read the console for violations. The design lists no `img-src` or
 `style-src`, so `default-src 'self'` covers them: `blob:`/`data:` images and any
 library that writes `style="…"` attributes (charts) may break. Resolve by
-widening the CSP only as far as evidence requires, and record the reason.
+widening the CSP only as far as evidence requires, and record the reason
+(decided (owner, 2026-11-29): start strict, widen on evidence).
 
 **Acceptance (e2e).**
 - `GET /` and a deep SPA route return the CSP, HSTS, COOP and `Permissions-Policy` headers with the design's values.

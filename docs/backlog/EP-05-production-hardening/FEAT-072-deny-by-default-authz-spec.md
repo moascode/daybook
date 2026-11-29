@@ -9,7 +9,7 @@ cannot ship ([design §3.7](design.md#37-authorization)).
 
 **Why now.** It guards threat T6 for every later phase, needs no schema and no
 other item, and is cheapest to land before the P2–P4 routes arrive. The design
-gives it no rollout phase; it can ship at any time.
+gives it no rollout phase; it ships right after P0 (decided (owner, 2026-11-29)).
 
 **Acceptance (e2e).**
 - The spec derives the route list from the app itself, not a hand-kept list, and fails if it finds zero routes.

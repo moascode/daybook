@@ -6,7 +6,7 @@
 enforced on `/api/capture/*` ([design §3.2](design.md#32-application-authentication-passkeys-only)). `capture_tokens` today has
 `revoked_at` but no expiry.
 
-The design assigns this no rollout phase; it can ship any time.
+The design assigns this no rollout phase; it stays unphased and ships early (decided 2026-11-29); it can ship any time.
 
 **Acceptance (e2e).**
 - A token minted with an expiry works before it and returns 401 after (test hook moves the clock); the Shortcut-facing error says the token expired.

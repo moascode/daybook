@@ -11,11 +11,18 @@ an account or bulk delete ([design §3.5](design.md#35-step-up-re-authentication
 **Why now.** A stolen session or XSS can then read but **cannot persist** — it
 cannot add its own credential.
 
-**Resolve before building (blocking).** What a password-only user (no passkey yet, during P3) sees on a guarded operation — see *Design questions* in the [epic README](README.md#design-questions).
+**Decided (owner, 2026-11-29).**
+- Until P5, a user with **no passkey steps up with their password**. Once they
+  have a passkey, step-up requires it. FEAT-086 removes the password path.
+- `POST /auth/change-password` is **also guarded** until it is removed.
+- "Deleting an account" means a **wallet account** (`DELETE /accounts/:id`,
+  which cascades to its transactions). No user-account deletion route exists.
 
 **Acceptance (e2e).**
 - Each listed operation, 6 minutes after login, returns a step-up challenge; after a virtual-authenticator assertion it succeeds without a new session.
 - Within 5 minutes of a step-up it succeeds directly.
+- A user with no passkey can step up by re-entering their password; a user with a passkey cannot use the password instead.
+- `POST /auth/change-password` and `DELETE /accounts/:id` are among the guarded routes.
 - Each step-up writes an `auth_events` row.
 
 **Depends on.** FEAT-080, FEAT-076 (`step_up_at`).

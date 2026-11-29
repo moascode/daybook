@@ -31,6 +31,8 @@ endpoint limited ([design §3.6](design.md#36-request-integrity-and-browser-hard
 verify), FEAT-082 (recovery-code redemption). Once FEAT-074's Access gate is
 live, most of this traffic never reaches the Worker at all.
 
+Confirmed (owner, 2026-11-29): one limit per item, not one global limiter.
+
 **Verify before building (blocking).** That the Workers Rate Limiting binding is
 available on the free plan and works under local `wrangler dev`, so the e2e
 spec runs against it rather than a stub.
