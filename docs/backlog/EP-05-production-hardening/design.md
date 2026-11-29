@@ -249,23 +249,30 @@ These are fixable before any of the above and form phase P0.
 | Gap | Where |
 |---|---|
 | No login rate limit | [BUG-001](BUG-001-no-rate-limiting.md), `worker/routes/auth.ts` |
-| SPA document has no security headers; no CSP anywhere | `wrangler.toml` `run_worker_first`, `worker/index.ts:49` |
-| Debtor can unilaterally mark their own split settled or unsettled; unused by the client | `POST /transaction-shares/:id/settle` and `/unsettle`, `worker/routes/settlements.ts` |
-| Push-subscription upsert can reassign another user's endpoint | `worker/routes/notifications.ts` (`ON CONFLICT (endpoint)`) |
-| Third-party action pinned by tag in a job holding Cloudflare credentials | `release.yml` (`softprops/action-gh-release@v2`) |
+| [BUG-014](BUG-014-spa-no-security-headers.md): SPA document has no security headers; no CSP anywhere | `wrangler.toml` `run_worker_first`, `worker/index.ts:49` |
+| [BUG-015](BUG-015-self-settle-routes.md): Debtor can unilaterally mark their own split settled or unsettled; unused by the client | `POST /transaction-shares/:id/settle` and `/unsettle`, `worker/routes/settlements.ts` |
+| [BUG-016](BUG-016-push-upsert-reassign.md): Push-subscription upsert can reassign another user's endpoint | `worker/routes/notifications.ts` (`ON CONFLICT (endpoint)`) |
+| [BUG-017](BUG-017-actions-pinned-by-tag.md): Third-party action pinned by tag in a job holding Cloudflare credentials | `release.yml` (`softprops/action-gh-release@v2`) |
 
 ## 6. Rollout
 
 Each phase ships on its own and leaves the app working.
 
-| Phase | Contents | Schema |
-|---|---|---|
-| **P0** | §5 gaps: `_headers` with CSP, Origin and Content-Type check, delete the self-settle routes, push upsert fix, login rate limit, pin actions by SHA | none |
-| **P1** | Cloudflare Access gate plus JWT validation and client expiry handling (after the two §3.1 verifications) | none |
-| **P2** | Sessions v2 (§3.3), `auth_events` and alerts (§3.8), Security page | additive |
-| **P3** | Passkeys **alongside** passwords, step-up framework | additive |
-| **P4** | Recovery codes, break-glass workflow | additive |
-| **P5** | Both users enrol at least two passkeys and store their codes → remove the password routes → `password_hash` set to NULL (the column stays; migrations are additive-only) | none |
+| Phase | Contents | Items | Schema |
+|---|---|---|---|
+| **P0** | §5 gaps: `_headers` with CSP, Origin and Content-Type check, delete the self-settle routes, push upsert fix, login rate limit, pin actions by SHA | [BUG-014](BUG-014-spa-no-security-headers.md), [FEAT-071](FEAT-071-origin-content-type-check.md), [BUG-015](BUG-015-self-settle-routes.md), [BUG-016](BUG-016-push-upsert-reassign.md), [BUG-001](BUG-001-no-rate-limiting.md), [BUG-017](BUG-017-actions-pinned-by-tag.md) | none |
+| **P1** | Cloudflare Access gate plus JWT validation and client expiry handling (after the two §3.1 verifications) | [FEAT-073](FEAT-073-access-expiry-client.md), [FEAT-074](FEAT-074-cloudflare-access-gate.md) | none |
+| **P2** | Sessions v2 (§3.3), `auth_events` and alerts (§3.8), Security page | [FEAT-075](FEAT-075-session-cookie-hardening.md), [FEAT-076](FEAT-076-sessions-v2-storage.md), [FEAT-077](FEAT-077-auth-events-audit.md), [FEAT-078](FEAT-078-security-page-sessions.md), [FEAT-079](FEAT-079-high-risk-push-alerts.md) | additive |
+| **P3** | Passkeys **alongside** passwords, step-up framework | [FEAT-080](FEAT-080-passkeys.md), [FEAT-081](FEAT-081-step-up-reauth.md) | additive |
+| **P4** | Recovery codes, break-glass workflow | [FEAT-082](FEAT-082-recovery-codes.md), [FEAT-083](FEAT-083-break-glass-enrolment.md) | additive |
+| **P5** | Both users enrol at least two passkeys and store their codes → remove the password routes → `password_hash` set to NULL (the column stays; migrations are additive-only) | [FEAT-086](FEAT-086-remove-passwords.md) | none |
+
+Three controls described above have no phase and ship early, independently
+(owner, 2026-11-29): the deny-by-default authorization spec (§3.7,
+[FEAT-072](FEAT-072-deny-by-default-authz-spec.md)), capture-token expiry (§3.2,
+[FEAT-084](FEAT-084-capture-token-expiry.md)) and Anthropic-key encryption (§3.4,
+[FEAT-085](FEAT-085-anthropic-key-encryption.md)). The build order and dependencies are in the
+[epic README](README.md#suggested-build-order).
 
 **Packages:** P3 needs `@simplewebauthn/server` and `@simplewebauthn/browser`.
 They run on Workers through Web Crypto. Not yet approved (CLAUDE.md rule 2).
