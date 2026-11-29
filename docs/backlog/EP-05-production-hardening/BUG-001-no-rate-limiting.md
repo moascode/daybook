@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-09-16 · **Epic:** [EP-05](README.md) · **Severity:** high
+> **Status:** Open · **Filed:** 2026-09-16 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Severity:** high · **Phase:** P0 · **Size:** S
 
 # BUG-001 — No rate limiting on the public URL
 
@@ -21,6 +21,27 @@ traffic.
 **Where it would live.** Cloudflare offers this at the edge (WAF rate-limiting
 rules, or the Workers Rate Limiting binding) — likely a `wrangler.toml` change
 plus a middleware in `worker/index.ts`, not application logic.
+
+**Scope, set by the security design.** This item is P0's "login rate limit"
+([design §5](design.md#5-known-gaps-today-from-the-2026-11-29-review),
+[§6](design.md#6-rollout)): a per-IP limit on `POST /api/auth/login` (and
+`/auth/signup` while it exists). The broader rule — every unauthenticated
+endpoint limited ([design §3.6](design.md#36-request-integrity-and-browser-hardening))
+— is met by each later item adding its own limit: FEAT-080 (passkey options and
+verify), FEAT-082 (recovery-code redemption). Once FEAT-074's Access gate is
+live, most of this traffic never reaches the Worker at all.
+
+**Verify before building (blocking).** That the Workers Rate Limiting binding is
+available on the free plan and works under local `wrangler dev`, so the e2e
+spec runs against it rather than a stub.
+
+**Acceptance (e2e).**
+- N+1 failed logins from one client inside the window return 429 with a message the login form shows (CLAUDE.md rule 10).
+- A correct login within the limit still succeeds.
+- The limit does not apply to authenticated `/api/*` traffic.
+
+**Depends on.** None.
+**Schema.** None. **Packages.** None (a `wrangler.toml` binding).
 
 **Out of scope.** Per-user quotas for normal use. This is abuse protection.
 

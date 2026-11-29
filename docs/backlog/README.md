@@ -40,7 +40,7 @@ every item under it still needed?* Both are answered in the epic's own file.
 | [EP-01](EP-01-business-module/README.md) | Business module | 5 | **Needs decision** |
 | [EP-03](EP-03-consistency-remainder/README.md) | Consistency remainder | 4 | Open |
 | [EP-04](EP-04-money-figure-correctness/README.md) | Money-figure correctness | 2 | Open |
-| [EP-05](EP-05-production-hardening/README.md) | Production hardening | 2 | Open |
+| [EP-05](EP-05-production-hardening/README.md) | Production hardening | 22 | Open |
 | [EP-06](EP-06-wallet-depth/README.md) | Wallet depth | 2 | Open |
 | [EP-07](EP-07-tasks-depth/README.md) | Tasks depth | 2 | Open |
 | [EP-08](EP-08-trips-module/README.md) | Trips module | 8 | **Needs decision** |
@@ -83,7 +83,27 @@ this backlog exists to answer.
 
 | ID | Type | Title | Still needed? |
 |---|---|---|---|
-| [BUG-001](EP-05-production-hardening/BUG-001-no-rate-limiting.md) | Bug | No rate limiting on the public URL | **Yes** — highest severity in the backlog |
+| [BUG-001](EP-05-production-hardening/BUG-001-no-rate-limiting.md) | Bug | No rate limiting on the public URL | **Yes** — highest severity in the backlog; P0's login rate limit |
+| [BUG-014](EP-05-production-hardening/BUG-014-spa-no-security-headers.md) | Bug | SPA document ships with no security headers and no CSP | **Yes** — P0 |
+| [BUG-015](EP-05-production-hardening/BUG-015-self-settle-routes.md) | Bug | Debtor can mark their own split settled or unsettled | **Yes** — P0, money integrity |
+| [BUG-016](EP-05-production-hardening/BUG-016-push-upsert-reassign.md) | Bug | Push-subscription upsert can reassign another user's endpoint | **Yes** — P0 |
+| [BUG-017](EP-05-production-hardening/BUG-017-actions-pinned-by-tag.md) | Bug | GitHub Actions pinned by tag in jobs holding Cloudflare credentials | **Yes** — P0 |
+| [FEAT-071](EP-05-production-hardening/FEAT-071-origin-content-type-check.md) | Feature | Reject cross-origin and non-JSON writes | **Yes** — P0 |
+| [FEAT-072](EP-05-production-hardening/FEAT-072-deny-by-default-authz-spec.md) | Feature | CI spec: every route denies another user's records | **Yes** — unphased |
+| [FEAT-073](EP-05-production-hardening/FEAT-073-access-expiry-client.md) | Feature | Client recovers when the Access session expires | **Yes** — P1 |
+| [FEAT-074](EP-05-production-hardening/FEAT-074-cloudflare-access-gate.md) | Feature | Cloudflare Access in front of the app, JWT validated | **Yes, if both §3.1 checks pass** — P1 |
+| [FEAT-075](EP-05-production-hardening/FEAT-075-session-cookie-hardening.md) | Feature | Session cookie: `__Host-` prefix and `SameSite=Strict` | **Yes** — P2 |
+| [FEAT-076](EP-05-production-hardening/FEAT-076-sessions-v2-storage.md) | Feature | Sessions v2: hashed ids, real columns, idle and absolute expiry | **Yes** — P2, schema |
+| [FEAT-077](EP-05-production-hardening/FEAT-077-auth-events-audit.md) | Feature | `auth_events` audit log with 12-month purge | **Yes** — P2, schema |
+| [FEAT-078](EP-05-production-hardening/FEAT-078-security-page-sessions.md) | Feature | Settings → Security: session list, revoke, sign out everywhere | **Yes** — P2 |
+| [FEAT-079](EP-05-production-hardening/FEAT-079-high-risk-push-alerts.md) | Feature | Push alerts for high-risk auth events | **Yes** — P2, needs push secrets |
+| [FEAT-080](EP-05-production-hardening/FEAT-080-passkeys.md) | Feature | Passkey registration and login, alongside passwords | **Yes** — P3, schema + unapproved package |
+| [FEAT-081](EP-05-production-hardening/FEAT-081-step-up-reauth.md) | Feature | Step-up re-authentication for sensitive operations | **Yes** — P3 |
+| [FEAT-082](EP-05-production-hardening/FEAT-082-recovery-codes.md) | Feature | Recovery codes and enrolment-only sessions | **Yes** — P4, schema |
+| [FEAT-083](EP-05-production-hardening/FEAT-083-break-glass-enrolment.md) | Feature | Break-glass enrolment workflow | **Yes** — P4, schema |
+| [FEAT-084](EP-05-production-hardening/FEAT-084-capture-token-expiry.md) | Feature | Optional expiry on capture tokens | Yes — unphased, schema |
+| [FEAT-085](EP-05-production-hardening/FEAT-085-anthropic-key-encryption.md) | Feature | Encrypt the Anthropic key at rest | Yes — unphased |
+| [FEAT-086](EP-05-production-hardening/FEAT-086-remove-passwords.md) | Feature | Remove password login | **Yes** — P5, last |
 | [BUG-004](EP-05-production-hardening/BUG-004-e2e-account-residue.md) | Bug | 273 `e2e_*` accounts pollute the retired Mac's database | Consider dropping — the live D1 database is clean |
 
 ### [EP-06](EP-06-wallet-depth/README.md) — Wallet depth
