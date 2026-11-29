@@ -33,7 +33,7 @@ design describes the control but gives it no phase.
 | ID | Title | Phase | Depends on | Size | Still needed? |
 |---|---|---|---|---|---|
 | [BUG-001](BUG-001-no-rate-limiting.md) | No rate limiting on the public URL (login rate limit) | P0 | — | S | **Shipped** |
-| [BUG-014](BUG-014-spa-no-security-headers.md) | SPA document ships with no security headers and no CSP | P0 | — | M | **Yes** |
+| [BUG-014](BUG-014-spa-no-security-headers.md) | SPA document ships with no security headers and no CSP | P0 | — | M | **Shipped** |
 | [BUG-015](BUG-015-self-settle-routes.md) | Debtor can mark their own split settled or unsettled | P0 | — | S | **Shipped** |
 | [BUG-016](BUG-016-push-upsert-reassign.md) | Push-subscription upsert can reassign another user's endpoint | P0 | — | S | **Shipped** |
 | [BUG-017](BUG-017-actions-pinned-by-tag.md) | GitHub Actions pinned by tag in jobs holding Cloudflare credentials | P0 | — | S | **Shipped** |
