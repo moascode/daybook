@@ -1,0 +1,8 @@
+# BUG-014: security headers for the SPA document and static assets.
+# secureHeaders() in worker/index.ts only covers /api/* and /assets/*.
+# The sha256 covers the one inline theme script in index.html; e2e/134 recomputes it.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-hgT+70d2rQkEOxuFDCeNDAMisVcztBCSddm2Hb7luy8='; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: publickey-credentials-create=(self), publickey-credentials-get=(self), camera=(self)

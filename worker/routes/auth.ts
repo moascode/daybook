@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import type { MiddlewareHandler } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
 import type { AppEnv } from '../types.ts'
 import { hashPassword, needsRehash, verifyPassword } from '../crypto.ts'
 import { createSession, destroySession, readSession } from '../session.ts'
@@ -36,6 +36,27 @@ interface UserRow {
 
 // Usernames are case-insensitive — store and compare lowercase.
 const normalizeUsername = (raw: unknown): string => String(raw ?? '').trim().toLowerCase()
+
+/**
+ * Per-IP login limit (BUG-001). Signup is closed in production (403 before any work) and the e2e suite signs up hundreds of users from one IP, so it is deliberately not metered. Cloudflare sets
+ * CF-Connecting-IP and overwrites any client-supplied value at the edge, so it
+ * cannot be spoofed in production. Checked before any body parse or hashing so
+ * a flood stays cheap. Counts every attempt, not only failures: the binding
+ * cannot see outcomes, and 10 a minute is far above a human's login rate.
+ */
+async function loginLimited(c: Context<AppEnv>): Promise<Response | null> {
+  const ip = c.req.header('cf-connecting-ip') ?? 'unknown'
+  let success = true
+  try {
+    ;({ success } = await c.env.LOGIN_LIMITER.limit({ key: `auth:${ip}` }))
+  } catch (err) {
+    // Fail open: a broken limiter must not lock everyone out of a live app.
+    console.error('LOGIN_LIMITER unavailable, allowing login', err)
+  }
+  if (success) return null
+  c.header('Retry-After', '60')
+  return c.json({ error: 'too many attempts, try again in a minute' }, 429)
+}
 
 /** Signup is closed unless explicitly enabled (blocker 4.2). */
 const signupAllowed = (env: AppEnv['Bindings']): boolean => env.DAYBOOK_ALLOW_SIGNUP === 'true'
@@ -88,6 +109,8 @@ auth.post('/auth/signup', async (c) => {
 
 // POST /api/auth/login — verify credentials, start a session.
 auth.post('/auth/login', async (c) => {
+  const limited = await loginLimited(c)
+  if (limited) return limited
   const body = await c.req.json().catch(() => ({}) as Record<string, unknown>)
   const username = normalizeUsername(body?.username)
   const password = String(body?.password ?? '')

@@ -171,7 +171,7 @@ worker/
     ├── tasks.ts                     ← /api/tasks (incl. /tasks/:id/nudge, /tasks/nudged-today), /api/task-templates (auth)
     ├── settings.ts                  ← GET /api/settings, PUT /api/settings/:key (auth)
     ├── groups.ts                    ← /api/groups, /api/invites, /api/users/search (auth)
-    ├── settlements.ts               ← /api/settlements, /api/transaction-shares/:id/* (auth)
+    ├── settlements.ts               ← /api/settlements (auth)
     ├── search.ts                    ← GET /api/search — transactions, tasks, accounts (R17 §1)
     ├── notifications.ts             ← /api/notifications/* + push subscriptions (R17 §3, P4)
     ├── capture.ts                   ← /api/capture/* — BEARER TOKEN ONLY, never the cookie (R18)

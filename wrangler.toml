@@ -48,6 +48,16 @@ database_name = "daybook"
 database_id = "fdc50631-c4f2-4420-bde0-7451ad4c7e39"
 migrations_dir = "worker/migrations"
 
+# ── Rate limiting ────────────────────────────────────────────
+# Workers Rate Limiting binding (BUG-001). One binding per limited surface, so
+# each unauthenticated route owns its own budget (EP-05 README Q8). The
+# namespace_id is just a unique integer; no dashboard setup is needed.
+# `period` can only be 10 or 60 seconds.
+[[ratelimits]]
+name = "LOGIN_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
 # ── Vars ─────────────────────────────────────────────────────
 # Non-secret configuration. SESSION_SECRET is deliberately NOT here — it is a
 # secret, set once with `wrangler secret put SESSION_SECRET`, and session.ts
@@ -77,6 +87,11 @@ SESSION_SECRET = "daybook-dev-secret-change-me"
 VAPID_SUBJECT = "mailto:dev@daybook.local"
 VAPID_PUBLIC_KEY = "BATAtvk5AffnTI_P87N2ygAqwv1NXH-BrEaoDIFzvGlCiK-lbPy8_m-H82uM95bDjmwwZ0EiBPmx7SBXMLwpV3I"
 VAPID_PRIVATE_KEY = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQggtNYrRptbqYnDIuAEwKwZQAM1Q_XC5wNW0O_476eboChRANCAAQEwLb5OQH350yPz_OzdsoAKsL9TVx_gaxGqAyBc7xpQoivpWz8vP5vh_NrjPeWw45sMGdBIgT5se0gVzC8KVdy"
+
+[[env.dev.ratelimits]]
+name = "LOGIN_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
 
 [[env.dev.d1_databases]]
 binding = "DB"

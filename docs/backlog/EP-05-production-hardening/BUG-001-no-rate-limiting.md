@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-09-16 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Severity:** high · **Phase:** P0 · **Size:** S
+> **Status:** Archived (shipped) · **Filed:** 2026-09-16 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Severity:** high · **Phase:** P0 · **Size:** S
 
 # BUG-001 — No rate limiting on the public URL
 
@@ -47,4 +47,6 @@ spec runs against it rather than a stub.
 
 **Out of scope.** Per-user quotas for normal use. This is abuse protection.
 
-**Still needed?** **Yes** — highest severity in the backlog
+**Shipped.** `POST /api/auth/login` is limited per IP (`CF-Connecting-IP`) to 10 attempts a minute by the Workers Rate Limiting binding `LOGIN_LIMITER` (`[[ratelimits]]` in `wrangler.toml`, top level and `env.dev`; no dashboard setup, no schema, no package). Over the limit: 429 with `Retry-After: 60`, and the login form says to wait. The binding counts attempts, not failures. Signup is not metered: it is closed in production and the e2e suite signs up from one IP. Spec: `e2e/132-login-rate-limit.spec.ts`. The binding works under local `wrangler dev`; production behaviour is confirmed on the next release smoke test. Later items (FEAT-080, FEAT-082) add their own binding.
+
+**Still needed?** No (was: yes — highest severity in the backlog).

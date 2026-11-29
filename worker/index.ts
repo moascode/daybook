@@ -19,6 +19,7 @@ import { notifications } from './routes/notifications.ts'
 import { search } from './routes/search.ts'
 import { runDigest, runReminders } from './scheduled.ts'
 import { test } from './routes/test.ts'
+import { requestIntegrity } from './lib/request-integrity.ts'
 
 // ─────────────────────────────────────────────────────────────
 // Daybook Worker — the Cloudflare-side replacement for server/index.ts.
@@ -58,6 +59,9 @@ app.use(
     referrerPolicy: 'strict-origin-when-cross-origin',
   }),
 )
+
+// FEAT-071: Origin + Content-Type checks on every /api write, before any route.
+app.use('/api/*', requestIntegrity)
 
 // Public routes (no auth required).
 app.route('/api', health)
@@ -148,6 +152,13 @@ protectedApi.route('/', notifications)
 protectedApi.route('/', search)
 
 app.route('/api', protectedApi)
+
+// FEAT-072: the authz spec derives its route list from the app itself, so a new
+// route is probed with no one remembering to add it. Behind the /api/test/*
+// gate above (404 unless DAYBOOK_TEST), like every other test route.
+app.get('/api/test/routes', (c) =>
+  c.json(app.routes.filter((r) => r.method !== 'ALL').map((r) => ({ method: r.method, path: r.path }))),
+)
 
 // Any /api path that matched no route. Non-API, non-/assets/ paths never
 // reach the Worker at all.

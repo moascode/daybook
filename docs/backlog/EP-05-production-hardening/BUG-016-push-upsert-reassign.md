@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Severity:** medium · **Phase:** P0 · **Size:** S
+> **Status:** Archived (shipped) · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Severity:** medium · **Phase:** P0 · **Size:** S
 
 # BUG-016 — Push-subscription upsert can reassign another user's endpoint
 
@@ -25,4 +25,6 @@ updates its keys.
 **Depends on.** None.
 **Schema.** None. **Packages.** None.
 
-**Still needed?** **Yes** — becomes the alert channel in FEAT-079, so it must be trustworthy first.
+**Shipped.** The conflict update only fires for the caller's own row; a foreign endpoint returns 409. `e2e/131-push-subscribe-no-reassign.spec.ts`.
+
+**Still needed?** No (was: yes — becomes the alert channel in FEAT-079, so it must be trustworthy first.)

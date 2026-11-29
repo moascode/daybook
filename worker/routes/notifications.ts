@@ -37,12 +37,14 @@ notifications.post('/notifications/subscribe', async (c) => {
   // The endpoint is unique per browser install, so re-subscribing the same
   // browser updates its row instead of accumulating duplicates. Re-subscribing
   // also clears expired_at: the browser has just told us it is alive again.
-  await c.env.DB.prepare(
+  // The conflict update only fires for the caller's own row (BUG-016): without
+  // the WHERE, submitting someone else's endpoint would hand their pushes over.
+  const res = await c.env.DB.prepare(
     `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth)
      VALUES (?, ?, ?, ?)
      ON CONFLICT (endpoint) DO UPDATE SET
-       user_id = excluded.user_id, p256dh = excluded.p256dh,
-       auth = excluded.auth, expired_at = NULL`,
+       p256dh = excluded.p256dh, auth = excluded.auth, expired_at = NULL
+     WHERE push_subscriptions.user_id = excluded.user_id`,
   )
     .bind(
       c.get('userId'),
@@ -51,6 +53,8 @@ notifications.post('/notifications/subscribe', async (c) => {
       typeof keys.auth === 'string' ? keys.auth : '',
     )
     .run()
+  // A skipped conflict update is a successful statement with 0 changes.
+  if (res.meta.changes === 0) return c.json({ error: 'endpoint already registered' }, 409)
 
   return c.json({ ok: true }, 201)
 })

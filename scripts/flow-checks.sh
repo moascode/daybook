@@ -52,6 +52,9 @@ else
   fail=$((fail + 1)); failed+=("theme tokens")
 fi
 
+# BUG-017: every `uses:` pinned to a 40-hex SHA (threat T7).
+run "actions pinned to SHAs" bash -c '! grep -rhE "uses:" .github/workflows | grep -vE "uses: *[^ ]+@[0-9a-f]{40}( |$)" | grep .'
+
 # Only meaningful when a migration changed; cheap enough to always run.
 run "D1 schema parity"    npm run d1:schema-diff
 

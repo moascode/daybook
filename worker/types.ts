@@ -9,6 +9,8 @@ export interface Env {
   DB: D1Database
   /** Static-asset fetcher for the built SPA (dist/). */
   ASSETS: Fetcher
+  /** Workers Rate Limiting binding for /auth/login (BUG-001). */
+  LOGIN_LIMITER: RateLimit
 
   /**
    * HMAC key for signing the session cookie.

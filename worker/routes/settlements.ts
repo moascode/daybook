@@ -1230,39 +1230,3 @@ settlements.delete('/settlements/:id', async (c) => {
 
   return c.body(null, 204)
 })
-
-// POST /api/transaction-shares/:id/settle — manually mark a single share settled.
-settlements.post('/transaction-shares/:id/settle', async (c) => {
-  const id = c.req.param('id')
-  const share = await c.env.DB.prepare(
-    'SELECT id FROM transaction_splits WHERE id = ? AND user_id = ?',
-  )
-    .bind(id, c.get('userId'))
-    .first()
-  if (!share) return c.json({ error: 'share not found' }, 404)
-
-  await c.env.DB.prepare(
-    "UPDATE transaction_splits SET settled_amount = share_amount, settled_at = datetime('now') WHERE id = ?",
-  )
-    .bind(id)
-    .run()
-  return c.json({ ok: true })
-})
-
-// POST /api/transaction-shares/:id/unsettle
-settlements.post('/transaction-shares/:id/unsettle', async (c) => {
-  const id = c.req.param('id')
-  const share = await c.env.DB.prepare(
-    'SELECT id FROM transaction_splits WHERE id = ? AND user_id = ?',
-  )
-    .bind(id, c.get('userId'))
-    .first()
-  if (!share) return c.json({ error: 'share not found' }, 404)
-
-  await c.env.DB.prepare(
-    'UPDATE transaction_splits SET settled_amount = 0, settled_at = NULL WHERE id = ?',
-  )
-    .bind(id)
-    .run()
-  return c.json({ ok: true })
-})
