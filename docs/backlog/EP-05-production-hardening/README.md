@@ -34,7 +34,7 @@ design describes the control but gives it no phase.
 |---|---|---|---|---|---|
 | [BUG-001](BUG-001-no-rate-limiting.md) | No rate limiting on the public URL (login rate limit) | P0 | — | S | **Yes** — highest-severity item in the backlog |
 | [BUG-014](BUG-014-spa-no-security-headers.md) | SPA document ships with no security headers and no CSP | P0 | — | M | **Yes** |
-| [BUG-015](BUG-015-self-settle-routes.md) | Debtor can mark their own split settled or unsettled | P0 | — | S | **Yes** — money integrity |
+| [BUG-015](BUG-015-self-settle-routes.md) | Debtor can mark their own split settled or unsettled | P0 | — | S | **Shipped** |
 | [BUG-016](BUG-016-push-upsert-reassign.md) | Push-subscription upsert can reassign another user's endpoint | P0 | — | S | **Yes** |
 | [BUG-017](BUG-017-actions-pinned-by-tag.md) | GitHub Actions pinned by tag in jobs holding Cloudflare credentials | P0 | — | S | **Yes** |
 | [FEAT-071](FEAT-071-origin-content-type-check.md) | Reject cross-origin and non-JSON writes | P0 | — | S | **Yes** |

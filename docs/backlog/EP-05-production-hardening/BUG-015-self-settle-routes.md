@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Severity:** high · **Phase:** P0 · **Size:** S
+> **Status:** Archived (shipped) · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Severity:** high · **Phase:** P0 · **Size:** S
 
 # BUG-015 — Debtor can mark their own split settled or unsettled
 
@@ -26,4 +26,6 @@ the existing settlement specs still pass.
 
 **Out of scope.** Any change to `POST /settlements` (CLAUDE.md §3: do not simplify it).
 
-**Still needed?** **Yes** — a money-integrity hole between the two users (threat T6).
+**Shipped.** Both routes deleted; `e2e/130-self-settle-routes-gone.spec.ts` asserts 404.
+
+**Still needed?** No (was: yes — a money-integrity hole between the two users (threat T6).)

@@ -85,7 +85,7 @@ this backlog exists to answer.
 |---|---|---|---|
 | [BUG-001](EP-05-production-hardening/BUG-001-no-rate-limiting.md) | Bug | No rate limiting on the public URL | **Yes** — highest severity in the backlog; P0's login rate limit |
 | [BUG-014](EP-05-production-hardening/BUG-014-spa-no-security-headers.md) | Bug | SPA document ships with no security headers and no CSP | **Yes** — P0 |
-| [BUG-015](EP-05-production-hardening/BUG-015-self-settle-routes.md) | Bug | Debtor can mark their own split settled or unsettled | **Yes** — P0, money integrity |
+| [BUG-015](EP-05-production-hardening/BUG-015-self-settle-routes.md) | Bug | Debtor can mark their own split settled or unsettled | **Shipped** — routes removed |
 | [BUG-016](EP-05-production-hardening/BUG-016-push-upsert-reassign.md) | Bug | Push-subscription upsert can reassign another user's endpoint | **Yes** — P0 |
 | [BUG-017](EP-05-production-hardening/BUG-017-actions-pinned-by-tag.md) | Bug | GitHub Actions pinned by tag in jobs holding Cloudflare credentials | **Yes** — P0 |
 | [FEAT-071](EP-05-production-hardening/FEAT-071-origin-content-type-check.md) | Feature | Reject cross-origin and non-JSON writes | **Yes** — P0 |
