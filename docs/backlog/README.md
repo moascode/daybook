@@ -83,7 +83,7 @@ this backlog exists to answer.
 
 | ID | Type | Title | Still needed? |
 |---|---|---|---|
-| [BUG-001](EP-05-production-hardening/BUG-001-no-rate-limiting.md) | Bug | No rate limiting on the public URL | **Yes** — highest severity in the backlog; P0's login rate limit |
+| [BUG-001](EP-05-production-hardening/BUG-001-no-rate-limiting.md) | Bug | No rate limiting on the public URL | **Shipped** — per-IP login limit (10/min) |
 | [BUG-014](EP-05-production-hardening/BUG-014-spa-no-security-headers.md) | Bug | SPA document ships with no security headers and no CSP | **Yes** — P0 |
 | [BUG-015](EP-05-production-hardening/BUG-015-self-settle-routes.md) | Bug | Debtor can mark their own split settled or unsettled | **Shipped** — routes removed |
 | [BUG-016](EP-05-production-hardening/BUG-016-push-upsert-reassign.md) | Bug | Push-subscription upsert can reassign another user's endpoint | **Shipped** — foreign endpoint now 409 |

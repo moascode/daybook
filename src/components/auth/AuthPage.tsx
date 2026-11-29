@@ -55,6 +55,8 @@ export function AuthPage() {
         setError('That username is already taken.')
       } else if (err instanceof ApiError && err.status === 401) {
         setError('Invalid username or password.')
+      } else if (err instanceof ApiError && err.status === 429) {
+        setError('Too many attempts. Wait a minute and try again.')
       } else {
         setError('Something went wrong. Please try again.')
       }
