@@ -92,7 +92,8 @@ on 2026-11-29. Each is recorded in the item it unblocks.
 Setup that only the owner can do. Agents have no Cloudflare access and do not
 create or paste secrets. Step-by-step instructions, and when each step is due, are
 in the *Owner steps* section of FEAT-074, FEAT-079, FEAT-083 and FEAT-085;
-the agent building each item stops and asks the owner at that point.
+the agent building each item stops and asks the owner at that point. Done so far:
+the push secrets (2026-11-29) and §3.1 check 1 (Access is offered).
 
 | Gate | Blocks |
 |---|---|
@@ -100,7 +101,6 @@ the agent building each item stops and asks the owner at that point.
 | Enable the Access application, create the service token, add it as a CI secret | FEAT-074 |
 | `break-glass` GitHub environment with the owner as required reviewer, plus a D1-only Cloudflare token | FEAT-083 |
 | `DATA_KEY` Worker secret | FEAT-085 |
-| The two push secrets (`docs/guides/push-setup.md`) | FEAT-079, operationally |
 | Sign-off on each schema migration when its item is ready (CLAUDE.md rule 3), and on FEAT-086's nulling migration | FEAT-076, 077, 080, 082, 083, 084, 086 |
 | Both users enrol two passkeys and store their recovery codes | FEAT-086 |
 

@@ -486,9 +486,11 @@ follow the theme. The launch *image* does, since v3 P5. See
 ### Next, in rough order of value
 
 1. **Rate limiting** for the public URL ([BUG-001](docs/backlog/EP-05-production-hardening/BUG-001-no-rate-limiting.md)).
-2. **Set the two P4 push secrets** (`docs/guides/push-setup.md`). Since `v3.18.0`
-   the Tasks nudge and reminders are built on push. Without the secrets they only
-   reach the in-app bell, and the toasts say so; nothing reaches a phone.
+2. **Security hardening ([EP-05](docs/backlog/EP-05-production-hardening/README.md)).**
+   Cut into one-PR items with a build order; the P0 items need no sign-off.
+   Owner-only setup steps live in each item. The P4 push secrets were set on
+   2026-11-29 through the dashboard, because `wrangler secret put` is not
+   authorised from the Mac.
 3. **Watch the netting paths with real use.** Every new column defaults to 0 and
    one-directional debt takes the old code path exactly, so nothing changes
    until two users genuinely owe each other both ways.
@@ -515,8 +517,8 @@ follow the theme. The launch *image* does, since v3 P5. See
 > with it — both sat in this list as "next" long after shipping. P1 install
 > quality, P2 offline, P3 code-splitting (1,251 kB → 390 kB entry), P4 push
 > notifications and P5 themed splash screens shipped as `v3.7.0`–`v3.11.0`;
-> `docs/archive/pwa/README.md`'s own board marks all five merged. P4 still **needs its
-> two secrets set** (`docs/guides/push-setup.md`) before it does anything.
+> `docs/archive/pwa/README.md`'s own board marks all five merged. P4's two secrets
+> were set on 2026-11-29.
 >
 > A "next" list is the same decaying assertion §8's release block warns about.
 > Before trusting a row here, check whether it already shipped.

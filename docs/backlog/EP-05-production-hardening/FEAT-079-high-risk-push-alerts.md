@@ -10,8 +10,8 @@ minted ([design §3.8](design.md#38-audit-and-user-alerting)). With no security 
 **Why now.** Ships with the one high-risk event that exists today (capture
 token minted); FEAT-080, FEAT-082 and FEAT-083 each wire theirs in.
 
-**Operational dependency.** Does nothing on a phone until the push secrets are
-set. Owner step below; it can be done now.
+**Operational dependency.** Needs the push secrets. **Set by the owner on
+2026-11-29** (owner step below), so alerts can reach a phone.
 
 **Acceptance (e2e).**
 - Minting a capture token sends a push to the user's other subscriptions, not to the device that minted it, and writes the in-app bell entry.
@@ -35,7 +35,7 @@ set. Owner step below; it can be done now.
 > Dashboard menu names are as of 2026-11; if they differ, the owner describes
 > what they see and the agent adapts the steps.
 
-### Set the push secrets (any time; needed before this item's alerts reach a phone)
+### Set the push secrets — ✅ done by the owner, 2026-11-29 (dashboard route)
 
 Full reasoning in [push-setup.md](../../guides/push-setup.md).
 
