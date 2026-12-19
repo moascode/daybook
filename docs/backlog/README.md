@@ -46,6 +46,7 @@ every item under it still needed?* Both are answered in the epic's own file.
 | [EP-08](EP-08-trips-module/README.md) | Trips module | 8 | **Needs decision** |
 | [EP-09](EP-09-day-module/README.md) | Day module | 6 | Open |
 | [EP-10](EP-10-cross-cutting/README.md) | Cross-cutting | 4 | Open |
+| [EP-11](EP-11-wallet-production-readiness/README.md) | Wallet production readiness | 20 | Open |
 
 ## Items, by epic
 
@@ -161,6 +162,31 @@ files.
 | [FEAT-048](EP-10-cross-cutting/FEAT-048-page-states.md) | Feature | Empty, loading and error states for every page | Yes — rule 10 makes this non-optional |
 | [FEAT-049](EP-10-cross-cutting/FEAT-049-density-toggle.md) | Feature | Density toggle | Question it — nobody has asked for it |
 | [FEAT-050](EP-10-cross-cutting/FEAT-050-number-formatting-rules.md) | Feature | Number-formatting rules (D-9) | Yes — but resolve D-9 first |
+
+### [EP-11](EP-11-wallet-production-readiness/README.md) — Wallet production readiness
+
+| ID | Type | Title | Still needed? |
+|---|---|---|---|
+| [BUG-018](EP-11-wallet-production-readiness/BUG-018-own-share-counted-as-claim.md) | Bug | Your own share of a split counts as a claim to review | Yes — verified; the payer is told to review claims that do not exist |
+| [BUG-019](EP-11-wallet-production-readiness/BUG-019-split-rules-card-is-sample-data.md) | Bug | Shared "Split rules" card shows hardcoded sample data | Yes — it reads as real configuration |
+| [BUG-020](EP-11-wallet-production-readiness/BUG-020-net-worth-zero-before-account-created.md) | Bug | Net worth history is zero before an account's creation date | Yes — hits anyone who imports older statements into a new account |
+| [BUG-021](EP-11-wallet-production-readiness/BUG-021-reports-this-month-and-partial-baseline.md) | Bug | Reports calls last month "this month" and trends from a partial first month | Yes — both sentences are wrong on screen |
+| [BUG-022](EP-11-wallet-production-readiness/BUG-022-budget-percent-capped.md) | Bug | Budgets says "100% through the money" when overspent | Yes — a one-line cap contradicts the badge beside it |
+| [BUG-023](EP-11-wallet-production-readiness/BUG-023-goals-count-whole-balance.md) | Bug | Goals treat the whole account balance as saved | Yes — needs an owner call: per-goal amounts require a schema change |
+| [FEAT-087](EP-11-wallet-production-readiness/FEAT-087-reconcile-balance.md) | Feature | Reconcile an account to its real balance | Yes — the biggest gap; nothing catches drift |
+| [FEAT-088](EP-11-wallet-production-readiness/FEAT-088-confirm-variable-bills.md) | Feature | Confirm variable recurring bills before posting | Yes |
+| [FEAT-089](EP-11-wallet-production-readiness/FEAT-089-yearly-recurrence.md) | Feature | Yearly recurring bills | Yes — road tax and insurance cannot be entered |
+| [FEAT-090](EP-11-wallet-production-readiness/FEAT-090-overview-what-needs-me.md) | Feature | Overview: safe to spend and what needs you | Yes |
+| [FEAT-091](EP-11-wallet-production-readiness/FEAT-091-phone-transactions-first.md) | Feature | Phone: show transactions on the first screen | Yes |
+| [FEAT-092](EP-11-wallet-production-readiness/FEAT-092-review-queue.md) | Feature | One Review queue for imports and captures | Question it — Imports also holds batch history |
+| [FEAT-093](EP-11-wallet-production-readiness/FEAT-093-month-close.md) | Feature | Month close routine | Yes — the most distinctive idea for a two-person household |
+| [FEAT-094](EP-11-wallet-production-readiness/FEAT-094-credit-card-statement-pay.md) | Feature | Credit card: statement amount and Pay card | Yes |
+| [FEAT-095](EP-11-wallet-production-readiness/FEAT-095-budget-daily-allowance.md) | Feature | Budgets: amount left per day and move between budgets | Yes |
+| [FEAT-096](EP-11-wallet-production-readiness/FEAT-096-recurring-forecast.md) | Feature | Recurring: 30-day balance forecast and paid bills on the calendar | Yes |
+| [FEAT-097](EP-11-wallet-production-readiness/FEAT-097-reports-drill-through.md) | Feature | Reports: open the transactions behind a figure | Yes |
+| [FEAT-098](EP-11-wallet-production-readiness/FEAT-098-shared-one-settle-action.md) | Feature | Shared: one headline and one Settle button | Question it — the parts exist; this is layout |
+| [FEAT-099](EP-11-wallet-production-readiness/FEAT-099-receipt-attachments.md) | Feature | Attach a receipt to a transaction | Question it — needs file storage (R2), a new service |
+| [FEAT-100](EP-11-wallet-production-readiness/FEAT-100-tax-relief-summary.md) | Feature | Tax-relief tag and year-end total | Yes — small if built on existing tags |
 
 ---
 
