@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Phase:** P2 · **Size:** S
+> **Status:** Archived (shipped) · **Filed:** 2026-11-29 · **Last verified:** 2026-12-19 · **Epic:** [EP-05](README.md) · **Phase:** P2 · **Size:** S
 
 # FEAT-079 — Push alerts for high-risk auth events
 
@@ -21,6 +21,12 @@ token minted); FEAT-080, FEAT-082 and FEAT-083 each wire theirs in.
 **Depends on.** FEAT-077, BUG-016 (the push channel must not be hijackable first).
 **Schema.** None.
 **Packages.** None.
+
+**Shipped as.** Pushes are payload-less, so the alert is a `security` entry in
+`notificationsFor` (read from `auth_events`, last 24h), which feeds both the bell
+and the service worker; tapping opens `/settings/security`. The minting client
+sends its own push endpoint so the server skips that device. Spec: e2e/140.
+Failed pushes are logged and never block minting. No per-user setting (none specified).
 
 **Out of scope.** Email or SMS alerts — ruled out by having no domain.
 

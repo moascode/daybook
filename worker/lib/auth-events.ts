@@ -1,5 +1,6 @@
 import type { Context } from 'hono'
 import type { AppEnv, Env } from '../types.ts'
+import { pushToUser } from './pushToUser.ts'
 import { countryOf, deviceOf } from '../session.ts'
 
 // FEAT-077 audit log (design 3.8). Stores who, what, a coarse device label and
@@ -32,5 +33,20 @@ export async function purgeAuthEvents(env: Env): Promise<void> {
     await env.DB.prepare('DELETE FROM auth_events WHERE created_at < ?').bind(Date.now() - RETENTION_MS).run()
   } catch (err) {
     console.error('auth_events: purge failed', err)
+  }
+}
+
+/**
+ * FEAT-079: push a high-risk event to the user's OTHER devices. `exceptEndpoint`
+ * is the push endpoint of the device that acted (client-supplied, optional). The
+ * push is payload-less; the service worker reads the alert from the bell feed.
+ * Never throws: a failed alert is logged and must not block the auth action.
+ */
+export async function alertHighRisk(c: Context<AppEnv>, userId: string, exceptEndpoint?: unknown): Promise<void> {
+  try {
+    const except = typeof exceptEndpoint === 'string' ? exceptEndpoint : ''
+    await pushToUser(c.env, userId, except)
+  } catch (err) {
+    console.error('auth alert: push failed', err)
   }
 }

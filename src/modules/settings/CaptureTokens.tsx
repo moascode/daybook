@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Smartphone, Copy, Check } from 'lucide-react'
 import { api } from '@/lib/api'
+import { currentPushEndpoint } from '@/lib/push'
 import { errorMessage } from '@/lib/utils'
 import { useToastStore } from '@/stores/toast.store'
 import { Button } from '@/components/ui/Button'
@@ -91,7 +92,7 @@ export function CaptureTokens() {
     setCreating(true)
     setCreateError(null)
     try {
-      const created = await api.post<CaptureToken & { token: string }>('/capture-tokens', { label: trimmed })
+      const created = await api.post<CaptureToken & { token: string }>('/capture-tokens', { label: trimmed, pushEndpoint: await currentPushEndpoint() })
       setFreshToken(created.token)
       setCopied(false)
       setLabel('')

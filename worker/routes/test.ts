@@ -89,6 +89,16 @@ test.post('/test/auth-event', async (c) => {
   return c.json({ status: 'inserted' })
 })
 
+// FEAT-079: the endpoints the last high-risk alert would have pushed to.
+test.get('/test/push-log', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const row = await c.env.DB.prepare("SELECT value FROM settings WHERE user_id = ? AND key = '_test_push_log'")
+    .bind(userId)
+    .first<{ value: string }>()
+  return c.json({ endpoints: row ? (JSON.parse(row.value) as string[]) : null })
+})
+
 test.post('/test/purge-auth-events', async (c) => {
   await purgeAuthEvents(c.env)
   return c.json({ status: 'purged' })
