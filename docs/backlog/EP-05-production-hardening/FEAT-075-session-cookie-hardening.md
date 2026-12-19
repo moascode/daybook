@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Phase:** P2 · **Size:** S
+> **Status:** Archived (shipped) · **Filed:** 2026-11-29 · **Last verified:** 2026-12-19 · **Epic:** [EP-05](README.md) · **Phase:** P2 · **Size:** S
 
 # FEAT-075 — Session cookie: `__Host-` prefix and `SameSite=Strict`
 
@@ -21,3 +21,9 @@ ships ahead of the larger sessions rework (FEAT-076).
 **Out of scope.** Session storage, lifetimes, revoke (FEAT-076, FEAT-078).
 
 **Still needed?** **Yes** — logs both users out once on deploy; say so in the release notes.
+
+**Shipped 2026-12-19.** `worker/session.ts`; spec `e2e/136-session-cookie.spec.ts`.
+`Secure` is unconditional (Chromium accepts it on `http://localhost`, so the e2e
+harness needs no exception). **Release note:** the old `daybook_sid` is no longer
+read, so both users are signed out once on deploy and sign in again; stale
+`sessions` rows are purged by the next login's expiry sweep.

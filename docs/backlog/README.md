@@ -92,7 +92,7 @@ this backlog exists to answer.
 | [FEAT-072](EP-05-production-hardening/FEAT-072-deny-by-default-authz-spec.md) | Feature | CI spec: every route denies another user's records | **Shipped** — `e2e/135`, route list read from the app |
 | [FEAT-073](EP-05-production-hardening/FEAT-073-access-expiry-client.md) | Feature | Client recovers when the Access session expires | **Yes** — P1 |
 | [FEAT-074](EP-05-production-hardening/FEAT-074-cloudflare-access-gate.md) | Feature | Cloudflare Access in front of the app, JWT validated | **Yes, if both §3.1 checks pass** — P1 |
-| [FEAT-075](EP-05-production-hardening/FEAT-075-session-cookie-hardening.md) | Feature | Session cookie: `__Host-` prefix and `SameSite=Strict` | **Yes** — P2 |
+| [FEAT-075](EP-05-production-hardening/FEAT-075-session-cookie-hardening.md) | Feature | Session cookie: `__Host-` prefix and `SameSite=Strict` | **Shipped** — P2 |
 | [FEAT-076](EP-05-production-hardening/FEAT-076-sessions-v2-storage.md) | Feature | Sessions v2: hashed ids, real columns, idle and absolute expiry | **Yes** — P2, schema |
 | [FEAT-077](EP-05-production-hardening/FEAT-077-auth-events-audit.md) | Feature | `auth_events` audit log with 12-month purge | **Yes** — P2, schema |
 | [FEAT-078](EP-05-production-hardening/FEAT-078-security-page-sessions.md) | Feature | Settings → Security: session list, revoke, sign out everywhere | **Yes** — P2 |

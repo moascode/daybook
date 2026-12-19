@@ -14,7 +14,9 @@ import type { AppEnv } from './types.ts'
 // forged or tampered id is rejected before it ever reaches D1. All session state
 // lives in the row.
 
-const COOKIE = 'daybook_sid'
+// `__Host-` locks the cookie to this exact host (design §3.3). The old
+// `daybook_sid` is neither set nor read, so deploy signs everyone out once.
+const COOKIE = '__Host-daybook_sid'
 const TTL_MS = 1000 * 60 * 60 * 24 * 30 // 30 days, matching server/index.ts:53
 
 interface SessionRow {
@@ -37,27 +39,16 @@ function newSid(): string {
 }
 
 /**
- * Cookie attributes.
- *
- * `secure` follows the incoming request's own scheme rather than being a flat
- * `true`. In production, TLS is always terminated at Cloudflare's edge before
- * the Worker ever sees the request, so `c.req.url` reads `https:` there and
- * this is unconditionally secure — no `trust proxy`, no environment-dependent
- * flag to get wrong, exactly the "blocker 4.1 disappears" property from the
- * plan. But `wrangler dev` (local dev, e2e) serves plain `http://localhost`,
- * where a hardcoded `secure: true` cookie is silently dropped by the browser:
- * login returns 200, the session is created server-side, but the `Set-Cookie`
- * never gets stored, so the very next request reads as logged-out. Reading
- * the scheme off the request itself fixes both cases with no new env var.
- *
- * `sameSite: 'Lax'` matches today and is sufficient because the SPA and the
- * API share one origin.
+ * Cookie attributes. `__Host-` requires `Secure` and `Path=/` with no `Domain`;
+ * Chromium also accepts Secure cookies on plain-http localhost, which is how
+ * `wrangler dev` and the e2e harness run. `SameSite=Strict` is safe because the
+ * HTML and assets are static and need no cookie; only same-origin API calls do.
  */
-function cookieOpts(c: Context<AppEnv>) {
+function cookieOpts() {
   return {
     httpOnly: true,
-    secure: new URL(c.req.url).protocol === 'https:',
-    sameSite: 'Lax',
+    secure: true,
+    sameSite: 'Strict',
     path: '/',
   } as const
 }
@@ -128,7 +119,7 @@ export async function createSession(c: Context<AppEnv>, userId: string): Promise
       .bind(sid, JSON.stringify({ userId }), expire),
   ])
 
-  await setSignedCookie(c, COOKIE, sid, secret, { ...cookieOpts(c), maxAge: TTL_MS / 1000 })
+  await setSignedCookie(c, COOKIE, sid, secret, { ...cookieOpts(), maxAge: TTL_MS / 1000 })
 }
 
 /** Delete the session row and clear the cookie. */
@@ -137,5 +128,5 @@ export async function destroySession(c: Context<AppEnv>): Promise<void> {
   if (sid) {
     await c.env.DB.prepare('DELETE FROM sessions WHERE sid = ?').bind(sid).run()
   }
-  deleteCookie(c, COOKIE, cookieOpts(c))
+  deleteCookie(c, COOKIE, cookieOpts())
 }
