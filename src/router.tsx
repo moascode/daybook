@@ -47,6 +47,7 @@ const ImportsPage = page(() => import('@/modules/wallet/imports/ImportsPage'), '
 const ImportBatchPage = page(() => import('@/modules/wallet/imports/ImportBatchPage'), 'ImportBatchPage')
 const CaptureInbox = page(() => import('@/modules/wallet/CaptureInbox'), 'CaptureInbox')
 const CanonicalizeMerchantsPage = page(() => import('@/modules/wallet/CanonicalizeMerchantsPage'), 'CanonicalizeMerchantsPage')
+const SecuritySettings = page(() => import('@/modules/settings/sections/SecuritySettings'), 'SecuritySettings')
 const ProfileSettings = page(() => import('@/modules/settings/sections/ProfileSettings'), 'ProfileSettings')
 const AppearanceSettings = page(() => import('@/modules/settings/sections/AppearanceSettings'), 'AppearanceSettings')
 const NotificationsSettings = page(() => import('@/modules/settings/sections/NotificationsSettings'), 'NotificationsSettings')
@@ -116,6 +117,7 @@ export const router = createBrowserRouter([
           // while still rendering it for the md+ two-column layout.
           { index: true, element: <div className="hidden md:block">{lazyRoute(ProfileSettings)}</div> },
           { path: 'profile', element: lazyRoute(ProfileSettings) },
+          { path: 'security', element: lazyRoute(SecuritySettings) },
           { path: 'appearance', element: lazyRoute(AppearanceSettings) },
           { path: 'notifications', element: lazyRoute(NotificationsSettings) },
           { path: 'devices', element: lazyRoute(DevicesSettings) },

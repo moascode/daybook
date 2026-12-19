@@ -87,6 +87,20 @@ async function cookieSid(c: Context<AppEnv>): Promise<string | null> {
   }
 }
 
+/** The caller's own session row key (the stored hash), or null. Never sent to a client. */
+export async function currentSessionKey(c: Context<AppEnv>): Promise<string | null> {
+  const sid = await cookieSid(c)
+  return sid ? hashSid(sid) : null
+}
+
+/** HMAC key for opaque, per-deployment session handles (FEAT-078). */
+export const sessionSecret = secretOf
+
+/** Clear the cookie without touching any row (the row was already deleted). */
+export function clearSessionCookie(c: Context<AppEnv>): void {
+  deleteCookie(c, COOKIE, cookieOpts())
+}
+
 /** The authenticated user id for this request, or null. */
 export async function readSession(c: Context<AppEnv>): Promise<string | null> {
   const sid = await cookieSid(c)

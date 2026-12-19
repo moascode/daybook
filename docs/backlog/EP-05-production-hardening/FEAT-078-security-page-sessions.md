@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Phase:** P2 · **Size:** M
+> **Status:** Archived (shipped) · **Filed:** 2026-11-29 · **Last verified:** 2026-12-19 · **Epic:** [EP-05](README.md) · **Phase:** P2 · **Size:** M
 
 # FEAT-078 — Settings → Security: session list, revoke, sign out everywhere
 
@@ -22,4 +22,4 @@ Step-up before Sign out everywhere arrives with FEAT-081.
 
 **Out of scope.** Passkey management (FEAT-080).
 
-**Still needed?** **Yes.**
+**Shipped.** `/api/auth/sessions` (list, `DELETE /:handle`, `revoke-all`) in `worker/routes/auth-sessions.ts`; rows are named by an opaque HMAC handle, never the id or its hash. Revoke and sign-out-everywhere confirm via `ConfirmDeleteModal`; revoking the current session signs this device out. Adds `session_revoked` and `signed_out_everywhere` event types (no schema change). Spec: `e2e/139-security-page.spec.ts`.

@@ -44,7 +44,7 @@ design describes the control but gives it no phase.
 | [FEAT-075](FEAT-075-session-cookie-hardening.md) | Session cookie: `__Host-` prefix and `SameSite=Strict` | P2 | — | S | **Shipped** |
 | [FEAT-076](FEAT-076-sessions-v2-storage.md) | Sessions v2: hashed ids, real columns, idle and absolute expiry | P2 | FEAT-075 | L | **Shipped** |
 | [FEAT-077](FEAT-077-auth-events-audit.md) | `auth_events` audit log with 12-month purge | P2 | FEAT-076 | M | **Shipped** |
-| [FEAT-078](FEAT-078-security-page-sessions.md) | Settings → Security: session list, revoke, sign out everywhere | P2 | FEAT-076, FEAT-077 | M | **Yes** |
+| [FEAT-078](FEAT-078-security-page-sessions.md) | Settings → Security: session list, revoke, sign out everywhere | P2 | FEAT-076, FEAT-077 | M | **Shipped** |
 | [FEAT-079](FEAT-079-high-risk-push-alerts.md) | Push alerts for high-risk auth events | P2 | FEAT-077, BUG-016 | S | **Yes**, once push secrets are set |
 | [FEAT-080](FEAT-080-passkeys.md) | Passkey registration and login, alongside passwords | P3 | FEAT-076–079 | L | **Yes** — schema; package approved |
 | [FEAT-081](FEAT-081-step-up-reauth.md) | Step-up re-authentication for sensitive operations | P3 | FEAT-080 | M | **Yes** |

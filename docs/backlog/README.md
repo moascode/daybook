@@ -95,7 +95,7 @@ this backlog exists to answer.
 | [FEAT-075](EP-05-production-hardening/FEAT-075-session-cookie-hardening.md) | Feature | Session cookie: `__Host-` prefix and `SameSite=Strict` | **Shipped** — P2 |
 | [FEAT-076](EP-05-production-hardening/FEAT-076-sessions-v2-storage.md) | Feature | Sessions v2: hashed ids, real columns, idle and absolute expiry | **Shipped** — P2 |
 | [FEAT-077](EP-05-production-hardening/FEAT-077-auth-events-audit.md) | Feature | `auth_events` audit log with 12-month purge | **Shipped** — P2 |
-| [FEAT-078](EP-05-production-hardening/FEAT-078-security-page-sessions.md) | Feature | Settings → Security: session list, revoke, sign out everywhere | **Yes** — P2 |
+| [FEAT-078](EP-05-production-hardening/FEAT-078-security-page-sessions.md) | Feature | Settings → Security: session list, revoke, sign out everywhere | **Shipped** — P2 |
 | [FEAT-079](EP-05-production-hardening/FEAT-079-high-risk-push-alerts.md) | Feature | Push alerts for high-risk auth events | **Yes** — P2, needs push secrets |
 | [FEAT-080](EP-05-production-hardening/FEAT-080-passkeys.md) | Feature | Passkey registration and login, alongside passwords | **Yes** — P3, schema; package approved |
 | [FEAT-081](EP-05-production-hardening/FEAT-081-step-up-reauth.md) | Feature | Step-up re-authentication for sensitive operations | **Yes** — P3 |

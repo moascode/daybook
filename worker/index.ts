@@ -3,6 +3,7 @@ import { secureHeaders } from 'hono/secure-headers'
 import type { AppEnv, Env } from './types.ts'
 import { health } from './routes/health.ts'
 import { auth, requireAuth } from './routes/auth.ts'
+import { authSessions } from './routes/auth-sessions.ts'
 import { tasks } from './routes/tasks.ts'
 import { habits } from './routes/habits.ts'
 import { settings } from './routes/settings.ts'
@@ -67,6 +68,7 @@ app.use('/api/*', requestIntegrity)
 // Public routes (no auth required).
 app.route('/api', health)
 app.route('/api', auth)
+app.route('/api', authSessions)
 
 // /assets/* (hashed Vite chunks) is normally served straight off Cloudflare's
 // asset pipeline without ever reaching this Worker — wrangler.toml's

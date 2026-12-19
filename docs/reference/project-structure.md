@@ -1,4 +1,4 @@
-> **Status:** Live · **Last verified:** 2026-09-16
+> **Status:** Live · **Last verified:** 2026-12-19
 
 # Project structure
 
@@ -168,6 +168,7 @@ worker/
 └── routes/
     ├── health.ts                    ← GET /api/health (public)
     ├── auth.ts                      ← signup/login/logout/me/change-password + requireAuth
+    ├── auth-sessions.ts             ← /api/auth/sessions list, revoke one, revoke-all (opaque handles)
     ├── tasks.ts                     ← /api/tasks (incl. /tasks/:id/nudge, /tasks/nudged-today), /api/task-templates (auth)
     ├── settings.ts                  ← GET /api/settings, PUT /api/settings/:key (auth)
     ├── groups.ts                    ← /api/groups, /api/invites, /api/users/search (auth)
