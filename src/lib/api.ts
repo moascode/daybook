@@ -25,6 +25,25 @@ export function setUnauthorizedHandler(fn: (() => void) | null): void {
   onUnauthorized = fn
 }
 
+// Cloudflare Access (FEAT-073). Once its session expires, an /api call gets a
+// redirect to the Access login (or its HTML), never JSON. Without detection
+// that surfaces as a parse error or a bare "Failed to fetch". The app registers
+// a listener that shows a banner with a reload into the login. The Worker never
+// redirects /api, so any redirect or HTML body here is the edge, not the app.
+export const ACCESS_EXPIRED_MESSAGE =
+  'Your Cloudflare Access session has expired. Reload to sign in again — nothing was saved.'
+let onAccessExpired: (() => void) | null = null
+export function setAccessExpiredHandler(fn: (() => void) | null): void {
+  onAccessExpired = fn
+}
+function accessExpired(): ApiError {
+  onAccessExpired?.()
+  return new ApiError(0, ACCESS_EXPIRED_MESSAGE)
+}
+function looksLikeHtml(res: Response): boolean {
+  return (res.headers.get('content-type') ?? '').toLowerCase().includes('text/html')
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response
   try {
@@ -33,6 +52,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       credentials: 'include',
+      // Surface the Access redirect as an opaque response instead of following
+      // it cross-origin into a CORS failure we couldn't tell from being offline.
+      redirect: 'manual',
     })
   } catch {
     // fetch() rejects (rather than returning a response) when the request never
@@ -41,6 +63,16 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     // caller's catch block then shows the user verbatim. Status 0 marks
     // "never reached the server", which is a materially different thing from
     // any HTTP error: for a write, it means nothing was saved.
+    // Online yet unreachable: probe once. If the probe is bounced to the Access
+    // login the session expired; otherwise it is an ordinary connection failure.
+    if (navigator.onLine) {
+      try {
+        const probe = await fetch(`${BASE}/health`, { credentials: 'include', redirect: 'manual' })
+        if (probe.type === 'opaqueredirect' || looksLikeHtml(probe)) throw accessExpired()
+      } catch (e) {
+        if (e instanceof ApiError) throw e
+      }
+    }
     throw new ApiError(
       0,
       navigator.onLine
@@ -48,6 +80,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
         : "You're offline, so this wasn't saved. It will work once you reconnect.",
     )
   }
+
+  if (res.type === 'opaqueredirect' || looksLikeHtml(res)) throw accessExpired()
 
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/auth')) {

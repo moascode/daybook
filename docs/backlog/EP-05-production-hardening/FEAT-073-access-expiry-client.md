@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Phase:** P1 · **Size:** S
+> **Status:** Archived (shipped) · **Filed:** 2026-11-29 · **Last verified:** 2026-12-19 · **Epic:** [EP-05](README.md) · **Phase:** P1 · **Size:** S
 
 # FEAT-073 — Client recovers when the Access session expires
 
@@ -21,4 +21,4 @@ ships first.
 
 **Out of scope.** The gate itself (FEAT-074).
 
-**Still needed?** **Yes** — prerequisite for the gate.
+**Shipped:** `api.ts` opens requests with `redirect: 'manual'`; an opaque redirect or HTML body (or an online failure whose `/api/health` probe is bounced) raises `AccessExpiredBanner`. Spec: `e2e/142-access-expiry-client.spec.ts`.

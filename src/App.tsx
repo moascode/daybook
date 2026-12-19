@@ -5,10 +5,20 @@ import { api, ApiError, setUnauthorizedHandler } from '@/lib/api'
 import { useAppStore, type AuthUser } from '@/stores/app.store'
 import { useWalletStore } from '@/stores/wallet.store'
 import { useToastStore } from '@/stores/toast.store'
+import { AccessExpiredBanner } from '@/components/layout/AccessExpiredBanner'
 import { AuthPage } from '@/components/auth/AuthPage'
 import { applyTheme } from '@/lib/theme'
 
 export default function App() {
+  return (
+    <>
+      <AccessExpiredBanner />
+      <AppContent />
+    </>
+  )
+}
+
+function AppContent() {
   const [error, setError] = useState<string | null>(null)
   const [authChecked, setAuthChecked] = useState(false)
   const dbReady = useAppStore((s) => s.dbReady)
