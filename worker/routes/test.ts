@@ -46,6 +46,32 @@ test.post('/test/reset', async (c) => {
   return c.json({ status: 'reset' })
 })
 
+// FEAT-076: the caller's session rows, and a way to age them. Expiry is wall-clock
+// and Date.now() cannot be moved from a browser, so the spec ages the stored
+// timestamps instead (same approach as backdate-settlement below).
+test.get('/test/sessions', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const { results } = await c.env.DB.prepare(
+    'SELECT sid, last_seen_at, idle_expires_at, absolute_expires_at FROM sessions WHERE user_id = ?',
+  )
+    .bind(userId)
+    .all()
+  return c.json(results)
+})
+
+test.post('/test/age-session', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const b = await c.req.json<{ field?: string }>().catch(() => ({}) as { field?: string })
+  const col = { last_seen: 'last_seen_at', idle: 'idle_expires_at', absolute: 'absolute_expires_at' }[b.field ?? '']
+  if (!col) return c.json({ error: 'field must be last_seen, idle or absolute' }, 400)
+  // last_seen goes 2h back (past the hourly touch); expiries go 1s into the past.
+  const ts = Date.now() - (col === 'last_seen_at' ? 2 * 3600_000 : 1000)
+  await c.env.DB.prepare(`UPDATE sessions SET ${col} = ? WHERE user_id = ?`).bind(ts, userId).run()
+  return c.json({ status: 'aged' })
+})
+
 // Age a settlement by N days so the undo window can be tested at both edges.
 //
 // The window is the only rule in the app whose input is wall-clock elapsed time,

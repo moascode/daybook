@@ -42,7 +42,7 @@ design describes the control but gives it no phase.
 | [FEAT-073](FEAT-073-access-expiry-client.md) | Client recovers when the Access session expires | P1 | — | S | **Yes** — prerequisite for the gate |
 | [FEAT-074](FEAT-074-cloudflare-access-gate.md) | Cloudflare Access in front of the app, JWT validated | P1 | FEAT-073 | M | **Yes, if both §3.1 checks pass** |
 | [FEAT-075](FEAT-075-session-cookie-hardening.md) | Session cookie: `__Host-` prefix and `SameSite=Strict` | P2 | — | S | **Shipped** |
-| [FEAT-076](FEAT-076-sessions-v2-storage.md) | Sessions v2: hashed ids, real columns, idle and absolute expiry | P2 | FEAT-075 | L | **Yes** — schema |
+| [FEAT-076](FEAT-076-sessions-v2-storage.md) | Sessions v2: hashed ids, real columns, idle and absolute expiry | P2 | FEAT-075 | L | **Shipped** |
 | [FEAT-077](FEAT-077-auth-events-audit.md) | `auth_events` audit log with 12-month purge | P2 | FEAT-076 | M | **Yes** — schema |
 | [FEAT-078](FEAT-078-security-page-sessions.md) | Settings → Security: session list, revoke, sign out everywhere | P2 | FEAT-076, FEAT-077 | M | **Yes** |
 | [FEAT-079](FEAT-079-high-risk-push-alerts.md) | Push alerts for high-risk auth events | P2 | FEAT-077, BUG-016 | S | **Yes**, once push secrets are set |

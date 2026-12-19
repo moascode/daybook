@@ -200,7 +200,6 @@ auth.post('/auth/change-password', async (c) => {
   // point of changing it after a suspected compromise — otherwise the attacker's
   // existing cookie keeps working and the change accomplishes nothing.
   //
-  // Sessions are stored as JSON, so they are matched on the extracted userId.
   // The caller's own session goes too; createSession() below immediately issues
   // a fresh one, so they stay logged in on this device only.
   await c.env.DB.batch([
@@ -208,7 +207,7 @@ auth.post('/auth/change-password', async (c) => {
       .prepare("UPDATE users SET password_hash = ? WHERE id = ?")
       .bind(hash, userId),
     c.env.DB
-      .prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ?")
+      .prepare("DELETE FROM sessions WHERE user_id = ?")
       .bind(userId),
   ])
 

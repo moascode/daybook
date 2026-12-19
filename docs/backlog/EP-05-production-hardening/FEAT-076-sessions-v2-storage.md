@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Phase:** P2 · **Size:** L
+> **Status:** Archived (shipped) · **Filed:** 2026-11-29 · **Last verified:** 2026-12-19 · **Epic:** [EP-05](README.md) · **Phase:** P2 · **Size:** L
 
 # FEAT-076 — Sessions v2: hashed ids, real columns, idle and absolute expiry
 
@@ -30,3 +30,13 @@ later item (Security page, audit, step-up, passkeys) reads these columns.
 **Out of scope.** The Security page (FEAT-078).
 
 **Still needed?** **Yes.**
+
+**Shipped 2026-12-19.** `worker/session.ts`, migration `worker/migrations/0036_sessions_v2.sql`
+(mirrored `server/migrations/0035_sessions_v2.sql`); spec `e2e/137-sessions-v2.spec.ts`
+with DAYBOOK_TEST hooks `/api/test/sessions` and `/api/test/age-session`.
+Owner signed off the columns 2026-12-19. Idle 7 days (slides, written at most
+hourly together with `last_seen_at`), absolute 30 days. Change-password and
+logout delete by `user_id` / hashed `sid`; login purges expired rows. The legacy
+`sess`/`expire` columns remain (additive-only). **Release note:** the migration
+deletes all existing sessions (they held raw ids), so both users sign in once.
+Apply migrations before the Worker deploys (release.yml already does).

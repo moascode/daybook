@@ -132,10 +132,22 @@ CREATE TABLE users (
   created_at    TEXT DEFAULT (datetime('now'))
 );
 
-CREATE TABLE sessions (                        -- express-session store
+CREATE TABLE sessions (                        -- express-session store (legacy shape)
   sid TEXT PRIMARY KEY, sess TEXT NOT NULL, expire INTEGER NOT NULL
 );
 ```
+
+**Sessions v2 (FEAT-076, worker migration 0036 / server 0035).** `sid` now holds
+`SHA-256(session id)` as hex, never the id. Columns added (all nullable,
+epoch milliseconds where numeric): `user_id`, `created_at`, `last_seen_at`
+(written at most hourly), `idle_expires_at` (7 days, slides with the hourly
+touch), `absolute_expires_at` (30 days from login, never slides), `auth_method`
+(`password` today; `passkey` | `recovery` | `enrolment` reserved), `credential_id`,
+`step_up_at`, `device` (coarse "Browser on OS"), `country` (`request.cf`), plus
+index `idx_sessions_user(user_id)`. The legacy `sess` (`'{}'`) and `expire`
+(= absolute expiry) stay because they are NOT NULL and cannot be dropped
+additively; nothing reads them. The migration deletes existing rows (they hold
+raw ids), signing both users out once.
 
 - Every data table gains `user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE`
   (tasks, accounts, categories, transactions, budgets, recurring_transactions,
