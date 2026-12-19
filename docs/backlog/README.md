@@ -46,7 +46,7 @@ every item under it still needed?* Both are answered in the epic's own file.
 | [EP-08](EP-08-trips-module/README.md) | Trips module | 8 | **Needs decision** |
 | [EP-09](EP-09-day-module/README.md) | Day module | 6 | Open |
 | [EP-10](EP-10-cross-cutting/README.md) | Cross-cutting | 4 | Open |
-| [EP-11](EP-11-wallet-production-readiness/README.md) | Wallet production readiness | 20 | Open |
+| [EP-11](EP-11-wallet-production-readiness/README.md) | Wallet production readiness | 26 | Open |
 
 ## Items, by epic
 
@@ -173,6 +173,8 @@ files.
 | [BUG-021](EP-11-wallet-production-readiness/BUG-021-reports-this-month-and-partial-baseline.md) | Bug | Reports calls last month "this month" and trends from a partial first month | Yes — both sentences are wrong on screen |
 | [BUG-022](EP-11-wallet-production-readiness/BUG-022-budget-percent-capped.md) | Bug | Budgets says "100% through the money" when overspent | Yes — a one-line cap contradicts the badge beside it |
 | [BUG-023](EP-11-wallet-production-readiness/BUG-023-goals-count-whole-balance.md) | Bug | Goals treat the whole account balance as saved | Yes — needs an owner call: per-goal amounts require a schema change |
+| [BUG-024](EP-11-wallet-production-readiness/BUG-024-refunds-count-as-income.md) | Bug | Refunds count as income | Yes — every refund inflates income and the savings rate |
+| [BUG-025](EP-11-wallet-production-readiness/BUG-025-budget-projection-spreads-lump-bills.md) | Bug | Budget projection spreads one-off bills over the whole month | Yes — rent in a budgeted category makes the forecast wrong all month |
 | [FEAT-087](EP-11-wallet-production-readiness/FEAT-087-reconcile-balance.md) | Feature | Reconcile an account to its real balance | Yes — the biggest gap; nothing catches drift |
 | [FEAT-088](EP-11-wallet-production-readiness/FEAT-088-confirm-variable-bills.md) | Feature | Confirm variable recurring bills before posting | Yes |
 | [FEAT-089](EP-11-wallet-production-readiness/FEAT-089-yearly-recurrence.md) | Feature | Yearly recurring bills | Yes — road tax and insurance cannot be entered |
@@ -187,6 +189,10 @@ files.
 | [FEAT-098](EP-11-wallet-production-readiness/FEAT-098-shared-one-settle-action.md) | Feature | Shared: one headline and one Settle button | Question it — the parts exist; this is layout |
 | [FEAT-099](EP-11-wallet-production-readiness/FEAT-099-receipt-attachments.md) | Feature | Attach a receipt to a transaction | Question it — needs file storage (R2), a new service |
 | [FEAT-100](EP-11-wallet-production-readiness/FEAT-100-tax-relief-summary.md) | Feature | Tax-relief tag and year-end total | Yes — small if built on existing tags |
+| [FEAT-101](EP-11-wallet-production-readiness/FEAT-101-free-until-payday.md) | Feature | Free until payday: one honest spending figure | Yes — the main idea of the second review; takes in parts of FEAT-090/095/096 |
+| [FEAT-102](EP-11-wallet-production-readiness/FEAT-102-pots-and-sinking-funds.md) | Feature | Pots: money set aside for goals and yearly bills | Needs decision — the schema-change option for BUG-023 |
+| [FEAT-103](EP-11-wallet-production-readiness/FEAT-103-month-letter-and-year-review.md) | Feature | Month letter and year in review | Yes — no API spend; fix BUG-020/021/024 first |
+| [FEAT-104](EP-11-wallet-production-readiness/FEAT-104-notice-whats-missing.md) | Feature | Notice what's missing | Yes — cheap rule checks, includes the unshipped capture silence detector |
 
 ---
 

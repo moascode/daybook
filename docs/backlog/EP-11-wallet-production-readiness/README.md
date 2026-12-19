@@ -8,10 +8,17 @@ are wrong or made up, then the gaps in daily use.
 **Is this epic still worth doing?** Yes for the bugs. The features are each a
 separate call.
 
-**Order.** 1) BUG-018 to BUG-023. 2) FEAT-087, 088, 089. 3) FEAT-091, 092.
-4) FEAT-093. The rest in any order. Login rate limiting, also needed before
+**Order.** 1) BUG-018 to BUG-025. 2) FEAT-087, 088, 089. 3) FEAT-101, with
+FEAT-094. 4) FEAT-093 and FEAT-103. 5) FEAT-102 once BUG-023 is decided, and
+FEAT-104. 6) FEAT-091, 092. The rest in any order. Login rate limiting, also needed before
 calling the app production grade, stays in
 [BUG-001](../EP-05-production-hardening/BUG-001-no-rate-limiting.md).
+
+**Second review, 2026-12-19.** An independent pass confirmed BUG-020, 021
+and 023, FEAT-087 and FEAT-094, and added BUG-024, BUG-025 and FEAT-101 to
+FEAT-104. Those four features turn the list into a direction: one honest
+spending figure, pots, a monthly ritual that ends in a letter, and noticing
+what is missing.
 
 **Not reviewed.** Add and edit forms, CSV import, settle-up, a filled Inbox,
 dark mode, accessibility, large data volumes.
@@ -26,6 +33,8 @@ dark mode, accessibility, large data volumes.
 | [BUG-021](BUG-021-reports-this-month-and-partial-baseline.md) | Bug | Reports calls last month "this month" and trends from a partial first month | Yes — both sentences are wrong on screen |
 | [BUG-022](BUG-022-budget-percent-capped.md) | Bug | Budgets says "100% through the money" when overspent | Yes — a one-line cap contradicts the badge beside it |
 | [BUG-023](BUG-023-goals-count-whole-balance.md) | Bug | Goals treat the whole account balance as saved | Yes — needs an owner call: per-goal amounts require a schema change |
+| [BUG-024](BUG-024-refunds-count-as-income.md) | Bug | Refunds count as income | Yes — every refund inflates income and the savings rate |
+| [BUG-025](BUG-025-budget-projection-spreads-lump-bills.md) | Bug | Budget projection spreads one-off bills over the whole month | Yes — rent in a budgeted category makes the forecast wrong all month |
 | [FEAT-087](FEAT-087-reconcile-balance.md) | Feature | Reconcile an account to its real balance | Yes — the biggest gap; nothing catches drift |
 | [FEAT-088](FEAT-088-confirm-variable-bills.md) | Feature | Confirm variable recurring bills before posting | Yes |
 | [FEAT-089](FEAT-089-yearly-recurrence.md) | Feature | Yearly recurring bills | Yes — road tax and insurance cannot be entered |
@@ -40,3 +49,7 @@ dark mode, accessibility, large data volumes.
 | [FEAT-098](FEAT-098-shared-one-settle-action.md) | Feature | Shared: one headline and one Settle button | Question it — the parts exist; this is layout |
 | [FEAT-099](FEAT-099-receipt-attachments.md) | Feature | Attach a receipt to a transaction | Question it — needs file storage (R2), a new service |
 | [FEAT-100](FEAT-100-tax-relief-summary.md) | Feature | Tax-relief tag and year-end total | Yes — small if built on existing tags |
+| [FEAT-101](FEAT-101-free-until-payday.md) | Feature | Free until payday: one honest spending figure | Yes — the main idea of the second review; takes in parts of FEAT-090/095/096 |
+| [FEAT-102](FEAT-102-pots-and-sinking-funds.md) | Feature | Pots: money set aside for goals and yearly bills | Needs decision — the schema-change option for BUG-023 |
+| [FEAT-103](FEAT-103-month-letter-and-year-review.md) | Feature | Month letter and year in review | Yes — no API spend; fix BUG-020/021/024 first |
+| [FEAT-104](FEAT-104-notice-whats-missing.md) | Feature | Notice what's missing | Yes — cheap rule checks, includes the unshipped capture silence detector |
