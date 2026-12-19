@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { AppEnv } from '../types.ts'
 import { readSession } from '../session.ts'
 import { runReminders } from '../scheduled.ts'
+import { purgeAuthEvents } from '../lib/auth-events.ts'
 import { isValidRemindAt } from '../lib.ts'
 
 // Test-only routes. Mounted only when DAYBOOK_TEST === '1' (set in
@@ -38,6 +39,7 @@ const WIPE_ORDER = [
   'tasks',
   'settings',
   'sessions',
+  'auth_events',
   'users',
 ]
 
@@ -70,6 +72,26 @@ test.post('/test/age-session', async (c) => {
   const ts = Date.now() - (col === 'last_seen_at' ? 2 * 3600_000 : 1000)
   await c.env.DB.prepare(`UPDATE sessions SET ${col} = ? WHERE user_id = ?`).bind(ts, userId).run()
   return c.json({ status: 'aged' })
+})
+
+// FEAT-077: insert an event back-dated by N days, and run the purge the cron runs.
+test.post('/test/auth-event', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const b = await c.req.json<{ days?: number }>().catch(() => ({}) as { days?: number })
+  const days = Number(b.days)
+  if (!Number.isFinite(days)) return c.json({ error: 'days is required' }, 400)
+  await c.env.DB.prepare(
+    "INSERT INTO auth_events (user_id, type, device, country, created_at) VALUES (?, 'login', 'aged', NULL, ?)",
+  )
+    .bind(userId, Date.now() - days * 86_400_000)
+    .run()
+  return c.json({ status: 'inserted' })
+})
+
+test.post('/test/purge-auth-events', async (c) => {
+  await purgeAuthEvents(c.env)
+  return c.json({ status: 'purged' })
 })
 
 // Age a settlement by N days so the undo window can be tested at both edges.

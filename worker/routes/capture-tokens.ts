@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { AppEnv } from '../types.ts'
+import { recordAuthEvent } from '../lib/auth-events.ts'
 import { mintToken, hashToken, SCOPE_CAPTURE_WRITE } from '../lib/capture-token.ts'
 
 // Management of capture tokens, by the *logged-in owner* — mounted on
@@ -27,6 +28,7 @@ captureTokens.post('/capture-tokens', async (c) => {
     .bind(c.get('userId'), label, await hashToken(token), SCOPE_CAPTURE_WRITE)
     .first()
 
+  await recordAuthEvent(c, c.get('userId'), 'capture_token_minted')
   return c.json({ ...row, token }, 201)
 })
 

@@ -35,13 +35,17 @@ async function hashSid(sid: string): Promise<string> {
 }
 
 /** A coarse label, never the raw User-Agent. */
-function deviceOf(c: Context<AppEnv>): string {
+export function deviceOf(c: Context<AppEnv>): string {
   const ua = c.req.header('user-agent') ?? ''
   const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android'
     : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Unknown'
   const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox'
     : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
   return `${browser} on ${os}`
+}
+
+export function countryOf(c: Context<AppEnv>): string | null {
+  return (c.req.raw as { cf?: { country?: string } }).cf?.country ?? null
 }
 
 function secretOf(c: Context<AppEnv>): string {
@@ -130,7 +134,7 @@ export async function createSession(c: Context<AppEnv>, userId: string): Promise
   const sid = newSid()
   const now = Date.now()
   const absolute = now + ABSOLUTE_MS
-  const country = (c.req.raw as { cf?: { country?: string } }).cf?.country ?? null
+  const country = countryOf(c)
 
   // There is no cron sweeping this table, so login purges dead rows: one extra
   // statement, on login only, and it bounds the table. Legacy `sess` and

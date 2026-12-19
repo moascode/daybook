@@ -1,4 +1,4 @@
-> **Status:** Live · **Last verified:** 2026-11-09
+> **Status:** Live · **Last verified:** 2026-12-19
 
 # Database schema
 
@@ -148,6 +148,14 @@ index `idx_sessions_user(user_id)`. The legacy `sess` (`'{}'`) and `expire`
 (= absolute expiry) stay because they are NOT NULL and cannot be dropped
 additively; nothing reads them. The migration deletes existing rows (they hold
 raw ids), signing both users out once.
+
+**`auth_events` (FEAT-077, worker migration 0037 / server 0036).** Audit log:
+`id` INTEGER PK AUTOINCREMENT, `user_id` (FK users, cascade), `type`
+(`login` | `capture_token_minted` today), `device` (coarse "Browser on OS"),
+`country` (`request.cf`), `created_at` (epoch ms), indexes
+`idx_auth_events_user(user_id, created_at)` and `idx_auth_events_created`.
+Never holds an IP, user-agent, session id, password or token. Rows older than
+365 days are deleted by the 08:10 MYT cron.
 
 - Every data table gains `user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE`
   (tasks, accounts, categories, transactions, budgets, recurring_transactions,

@@ -4,6 +4,7 @@ import type { AppEnv } from '../types.ts'
 import { hashPassword, needsRehash, verifyPassword } from '../crypto.ts'
 import { createSession, destroySession, readSession } from '../session.ts'
 import { seedUserDefaults } from '../seed.ts'
+import { recordAuthEvent } from '../lib/auth-events.ts'
 
 export const auth = new Hono<AppEnv>()
 
@@ -104,6 +105,7 @@ auth.post('/auth/signup', async (c) => {
 
   await seedUserDefaults(c.env.DB, row.id)
   await createSession(c, row.id)
+  await recordAuthEvent(c, row.id, 'login')
   return c.json({ user: row }, 201)
 })
 
@@ -138,6 +140,7 @@ auth.post('/auth/login', async (c) => {
   }
 
   await createSession(c, user.id)
+  await recordAuthEvent(c, user.id, 'login')
   return c.json({ user: { id: user.id, username: user.username } })
 })
 
@@ -159,6 +162,19 @@ auth.get('/auth/me', async (c) => {
   if (!user) return c.json({ error: 'not authenticated' }, 401)
 
   return c.json({ user })
+})
+
+// GET /api/auth/events — the caller's own audit trail, newest first. Scoped by
+// the session's user id; there is no way to name another user.
+auth.get('/auth/events', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const { results } = await c.env.DB.prepare(
+    'SELECT id, type, device, country, created_at FROM auth_events WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 200',
+  )
+    .bind(userId)
+    .all()
+  return c.json(results)
 })
 
 // POST /api/auth/change-password — authenticated password change.
