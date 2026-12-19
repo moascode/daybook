@@ -50,7 +50,7 @@ design describes the control but gives it no phase.
 | [FEAT-081](FEAT-081-step-up-reauth.md) | Step-up re-authentication for sensitive operations | P3 | FEAT-080 | M | **Yes** |
 | [FEAT-082](FEAT-082-recovery-codes.md) | Recovery codes and enrolment-only sessions | P4 | FEAT-079, FEAT-080, FEAT-081 | M | **Yes** — schema |
 | [FEAT-083](FEAT-083-break-glass-enrolment.md) | Break-glass enrolment workflow | P4 | FEAT-082 | M | **Yes** — schema |
-| [FEAT-084](FEAT-084-capture-token-expiry.md) | Optional expiry on capture tokens | — | — | S | Yes — schema |
+| [FEAT-084](FEAT-084-capture-token-expiry.md) | Optional expiry on capture tokens | — | — | S | **Shipped** |
 | [FEAT-085](FEAT-085-anthropic-key-encryption.md) | Encrypt the Anthropic key at rest | — | — | S | Yes |
 | [FEAT-086](FEAT-086-remove-passwords.md) | Remove password login | P5 | FEAT-080, FEAT-082, FEAT-083 | M | **Yes**, last |
 | [BUG-004](BUG-004-e2e-account-residue.md) | `e2e_*` account residue on the retired Mac | — | — | — | Consider dropping — the live D1 database is clean |

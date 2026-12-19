@@ -157,6 +157,11 @@ raw ids), signing both users out once.
 Never holds an IP, user-agent, session id, password or token. Rows older than
 365 days are deleted by the 08:10 MYT cron.
 
+**`capture_tokens.expires_at` (FEAT-084, worker migration 0038 / server 0037).**
+Nullable TEXT, UTC `YYYY-MM-DD HH:MM:SS` (same form as `datetime('now')`). NULL
+means the token never expires. A token whose `expires_at` is not after now is
+refused by `/api/capture/*` with 401 and an "expired" message.
+
 - Every data table gains `user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE`
   (tasks, accounts, categories, transactions, budgets, recurring_transactions,
   goals, task_templates).

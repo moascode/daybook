@@ -89,6 +89,19 @@ test.post('/test/auth-event', async (c) => {
   return c.json({ status: 'inserted' })
 })
 
+// FEAT-084: expire one of the caller's capture tokens (1s ago) without sleeping.
+test.post('/test/expire-capture-token', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const b = await c.req.json<{ id?: string }>().catch(() => ({}) as { id?: string })
+  const r = await c.env.DB.prepare(
+    "UPDATE capture_tokens SET expires_at = datetime('now', '-1 seconds') WHERE id = ? AND user_id = ?",
+  )
+    .bind(b.id ?? '', userId)
+    .run()
+  return c.json({ status: r.meta.changes ? 'expired' : 'not found' }, r.meta.changes ? 200 : 404)
+})
+
 // FEAT-079: the endpoints the last high-risk alert would have pushed to.
 test.get('/test/push-log', async (c) => {
   const userId = await readSession(c)

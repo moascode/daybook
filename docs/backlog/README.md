@@ -101,7 +101,7 @@ this backlog exists to answer.
 | [FEAT-081](EP-05-production-hardening/FEAT-081-step-up-reauth.md) | Feature | Step-up re-authentication for sensitive operations | **Yes** — P3 |
 | [FEAT-082](EP-05-production-hardening/FEAT-082-recovery-codes.md) | Feature | Recovery codes and enrolment-only sessions | **Yes** — P4, schema |
 | [FEAT-083](EP-05-production-hardening/FEAT-083-break-glass-enrolment.md) | Feature | Break-glass enrolment workflow | **Yes** — P4, schema |
-| [FEAT-084](EP-05-production-hardening/FEAT-084-capture-token-expiry.md) | Feature | Optional expiry on capture tokens | Yes — unphased, schema |
+| [FEAT-084](EP-05-production-hardening/FEAT-084-capture-token-expiry.md) | Feature | Optional expiry on capture tokens | **Shipped** — unphased |
 | [FEAT-085](EP-05-production-hardening/FEAT-085-anthropic-key-encryption.md) | Feature | Encrypt the Anthropic key at rest | Yes — unphased |
 | [FEAT-086](EP-05-production-hardening/FEAT-086-remove-passwords.md) | Feature | Remove password login | **Yes** — P5, last |
 | [BUG-004](EP-05-production-hardening/BUG-004-e2e-account-residue.md) | Bug | 273 `e2e_*` accounts pollute the retired Mac's database | Consider dropping — the live D1 database is clean |
