@@ -5,13 +5,14 @@ import { useEffect, useState } from 'react'
 // phone rather than scroll them sideways.
 const MOBILE_QUERY = '(max-width: 680px)'
 
-export function useIsMobile(): boolean {
-  const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.matchMedia(MOBILE_QUERY).matches : false))
+/** `query` widens the cut-off for a card whose columns run out of room sooner. */
+export function useIsMobile(query = MOBILE_QUERY): boolean {
+  const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.matchMedia(query).matches : false))
   useEffect(() => {
-    const mql = window.matchMedia(MOBILE_QUERY)
+    const mql = window.matchMedia(query)
     const onChange = () => setIsMobile(mql.matches)
     mql.addEventListener('change', onChange)
     return () => mql.removeEventListener('change', onChange)
-  }, [])
+  }, [query])
   return isMobile
 }

@@ -424,6 +424,10 @@ export interface CategoryTrendRow {
   label: string
   color: string
   sparkline: number[]
+  /** Over the picked window; in Share mode, % of the window's total spend. */
+  total: number
+  /** Highest month in the window; null when the window has no spend. */
+  peak: { value: number; month: string } | null
   average: number
   current: number
   changeLabel: string
@@ -460,7 +464,7 @@ export function categoryTrendRows(
   const anchor = months[months.length - 1]
   const keys = [...baselineByCategory.keys()].filter((key) => {
     const byMonth = categorySpendByMonth.get(key)
-    const hasWindowSpend = byMonth ? months.some((m) => (byMonth.get(m) ?? 0) > 0) : false
+    const hasWindowSpend = byMonth ? months.some((m) => (byMonth.get(m) ?? 0) !== 0) : false
     return hasWindowSpend || (baselineByCategory.get(key) ?? 0) > 0
   })
 
@@ -485,7 +489,8 @@ export function categoryTrendRows(
         changeLabel = formatPercentWhole(pctChange)
         chipClass = amountChangeChip(pctChange)
       }
-      return { key, label, color, sparkline, average: baseline, current, changeLabel, chipClass }
+      const total = sum(sparkline)
+      return { key, label, color, sparkline, total, peak: peakOf(sparkline, months), average: baseline, current, changeLabel, chipClass }
     }
 
     // Share mode: each figure as % of that month's total spend.
@@ -497,8 +502,10 @@ export function categoryTrendRows(
     const baselineShare = average(baselineMonthsShareValues(byMonth, totalSpendByMonth, baselineMonthsList))
     const currentShare = shareOf(anchor)
     const pts = currentShare - baselineShare
+    const windowSpend = sum(months.map((m) => totalSpendByMonth.get(m) ?? 0))
+    const total = windowSpend > 0 ? (sum(months.map((m) => byMonth.get(m) ?? 0)) / windowSpend) * 100 : 0
     return {
-      key, label, color, sparkline,
+      key, label, color, sparkline, total, peak: peakOf(sparkline, months),
       average: baselineShare, current: currentShare,
       changeLabel: `${formatSignedNumber(pts, 1)} pts`,
       chipClass: shareChangePtsChip(pts),
@@ -509,6 +516,11 @@ export function categoryTrendRows(
   // mode holds the baseline SHARE — a different scale) so the row order never
   // changes when the Amount/Share toggle is flipped.
   return rows.sort((a, b) => (baselineByCategory.get(b.key) ?? 0) - (baselineByCategory.get(a.key) ?? 0))
+}
+
+function peakOf(values: number[], months: string[]): CategoryTrendRow['peak'] {
+  const value = Math.max(0, ...values)
+  return value > 0 ? { value, month: months[values.indexOf(value)] } : null
 }
 
 // Share's baseline uses the SAME baseline months as Amount mode (up to 12
