@@ -81,7 +81,7 @@ export function ComposerPreview({
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       data-testid="composer-preview"
-      className="mt-2 flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm outline-none"
+      className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm outline-none"
     >
       <span
         className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full', TYPE_COLOR[draft.type])}
@@ -103,7 +103,8 @@ export function ComposerPreview({
 
       <p className="shrink-0 text-sm font-semibold text-fg">{formatMYR(draft.amount)}</p>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      {/* BUG-035: on a phone the actions take their own row, so merchant and account stay readable. */}
+      <div className="flex shrink-0 basis-full items-center justify-end gap-1.5 sm:basis-auto">
         <Button size="sm" variant="primary" loading={confirming} onClick={() => void onConfirm()}>
           Confirm
         </Button>

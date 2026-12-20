@@ -107,7 +107,10 @@ tbody tr { transition: background var(--dur-fast) var(--ease); }
 .chip-mute:hover { transform: scale(1.03); }
 
 /* ---- page + sidebar entrance ---- */
-.content { animation: rise var(--dur-slow) var(--ease) both; }
+.content { animation: rise var(--dur-slow) var(--ease) backwards; }
+/* BUG-033: `backwards`, not `both`. A filled transform kept .content the
+   containing block for position:fixed children, so the bulk bar sat at the
+   bottom of the page instead of the screen. */
 @keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 
 /* ---- fab ---- */

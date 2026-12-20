@@ -78,10 +78,9 @@
   .card-pad { padding: var(--s4); }
   .g2, .g3, .g4 { grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--s3); }
   .g-1-on-mobile { grid-template-columns: minmax(0,1fr) !important; }
-  .page-actions { display: none; }          /* replaced by the FAB */
-  /* …except navigation, which the FAB can't stand in for (Upcoming's
-     week arrows): without it a phone could never leave the current week. */
-  .page-actions.page-actions--nav { display: flex; }
+  /* BUG-034: kept on phones, wrapped onto their own line. The FAB only adds
+     transactions; Add rule/budget/goal and the period toggles live here. */
+  .page-actions { flex-wrap: wrap; margin-left: 0; width: 100%; }
   .summary { gap: var(--s5); }
   .summary-spark { max-width: none; width: 100%; }
 }

@@ -270,3 +270,44 @@ and how to undo it.
 - **Spec gap, logged:** the BUG-037 payments-tile change (skip rows where your share is RM0) has no e2e.
   Reproducing it needs a shared-in account fixture the suite doesn't have. The change only skips rows that
   add nothing to the totals.
+
+### CI · batch 4 PR #308 hit the known wrangler crash
+- Shard 6/10 died mid-run: one badge test timed out, then every following test failed with
+  `ECONNREFUSED ::1:5173`. The same test passed locally. Re-ran the failed shard once (`gh run rerun --failed`)
+  and it went green. Main CI for the merge commit was green on the first run.
+
+## Batch 5 — Phone layout (BUG-033, BUG-034, BUG-035)
+
+Checked in the rendered page at 375px and 320px, light and dark (no `dark:` variant added).
+
+### BUG-034 · Page actions on a phone
+- **Options:**
+  - (a) add Recurring, Budget and Goal entries to the FAB;
+  - (b) stop hiding `.page-actions` below 680px.
+- **Chose (b).** The hidden header also held the period toggles (Month/Rolling 30d, Month/Year), which the FAB
+  can't stand in for. The actions now wrap onto their own full-width line under the title. The FAB stays as
+  the quick add for transactions. Some pages now show the same "add" twice on a phone (header button and FAB);
+  that's acceptable for one release.
+- **Undo:** restore `.page-actions { display: none; }` in the 680px block of `src/styles/layout.css`.
+
+### BUG-035 · Overflow on phones
+- **Budget rows:** the fixed six-column grid (652px) moved from inline style into `.lrow--budget`. Below 680px
+  it becomes a four-row stack: category, pace bar, Spent and Left (each labelled, since the header is
+  hidden), then status and the edit/delete icons. Checked: 238px rows at 320px, nothing clipped.
+- **Week rhythm:** bars get `min-width: 0`, and on phones only the busiest day keeps its RM label. Seven
+  labels were what widened Overview to 466px and pushed Trips off the tab bar.
+- **Composer confirm card:** Confirm/Edit/Cancel wrap to their own row under `sm`, so the merchant and account
+  stay readable.
+- **FAB over Save:** the FAB is z-index 51, above dialogs (50). It now hides while any dialog is open, the
+  same way it already hides for the bulk bar.
+
+### BUG-033 · Bulk bar below the fold
+- The `.content` entrance animation now fills `backwards` instead of `both`. With `both` the final
+  `transform: none` stayed applied as an animation value, which kept `.content` the containing block for
+  `position: fixed` children. The visible animation is unchanged.
+- **Review fixes (Sonnet):**
+  - The phone bar-label rule is scoped to Week rhythm, because Habits' weekday card uses the same `.bar`.
+  - The stale AccountsPage comment is updated.
+  - The bulk-bar spec also checks the bar after scrolling to the end of the list.
+- **Pre-existing flake, not fixed:** `e2e/91-tasks-upcoming.spec.ts` "keyboard drag-and-drop…" failed 1 in 5
+  repeats both on this branch and on a clean `origin/main` worktree. Out of scope for EP-11; worth filing.

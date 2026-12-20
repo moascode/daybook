@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #309](https://github.com/moascode/daybook/pull/309)) · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
 
 # BUG-034 — Phone hides page actions with no replacement
 
@@ -12,4 +12,4 @@
 
 **Impact.** Blocks task.
 
-**Still needed?** Yes — checked in the code.
+**Still needed?** No — shipped in [PR #309](https://github.com/moascode/daybook/pull/309). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).
