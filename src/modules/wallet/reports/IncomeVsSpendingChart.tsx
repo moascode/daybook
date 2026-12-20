@@ -1,5 +1,6 @@
 import { parseISO, format } from 'date-fns'
 import { formatMYR } from '@/lib/utils'
+import { useChartTip } from '@/modules/wallet/reports/useChartTip'
 import { niceStep, type GapSentencePart } from '@/modules/wallet/reports/insights'
 
 interface IncomeVsSpendingChartProps {
@@ -22,6 +23,7 @@ const BAR_WIDTH = 20
 const BAR_GAP = 2
 
 export function IncomeVsSpendingChart({ months, incomeValues, spendValues, anchor, windowLabel, gapSentence }: IncomeVsSpendingChartProps) {
+  const { tip, hit } = useChartTip()
   const step = niceStep(Math.max(1, ...incomeValues, ...spendValues) / 3)
   const maxValue = step * 3
   const ticks = Array.from({ length: TICKS }, (_, i) => step * i)
@@ -49,7 +51,7 @@ export function IncomeVsSpendingChart({ months, incomeValues, spendValues, ancho
         <svg
           viewBox={`0 0 700 ${VIEW_HEIGHT}`}
           style={{ width: '100%', height: 'auto', maxHeight: 250, display: 'block' }}
-          role="img" aria-label={ariaLabel} data-testid="income-vs-spending"
+          role="group" aria-label={ariaLabel} data-testid="income-vs-spending"
         >
           <g className="chart-grid">
             {ticks.map((t, i) => (
@@ -82,6 +84,20 @@ export function IncomeVsSpendingChart({ months, incomeValues, spendValues, ancho
                     data-testid="ivs-spending" data-month={m}
                     x={pairStart + BAR_WIDTH + BAR_GAP} y={PLOT_BOTTOM - spendH} width={BAR_WIDTH} height={spendH} rx="3" fill="rgb(var(--info))"
                   />
+                  <rect
+                    data-testid="ivs-hit" data-month={m}
+                    x={slotStart} y={PLOT_TOP} width={slotWidth} height={PLOT_BOTTOM - PLOT_TOP}
+                    tabIndex={0} role="img"
+                    aria-label={`${monthTitle(m)}: income ${formatMYR(incomeValues[i])}, spending ${formatMYR(spendValues[i])}, kept ${formatMYR(incomeValues[i] - spendValues[i])}`}
+                    {...hit(
+                      <>
+                        <div className="big">{monthTitle(m)}</div>
+                        <div>Income {formatMYR(incomeValues[i])}</div>
+                        <div>Spending {formatMYR(spendValues[i])}</div>
+                        <div>Kept {formatMYR(incomeValues[i] - spendValues[i])}</div>
+                      </>,
+                    )}
+                  />
                 </g>
               )
             })}
@@ -100,6 +116,7 @@ export function IncomeVsSpendingChart({ months, incomeValues, spendValues, ancho
             ))}
           </g>
         </svg>
+        {tip}
       </div>
       <div className="divider" />
       <div style={{ fontSize: 'var(--t-sm)', color: 'rgb(var(--fg-subtle))' }} data-testid="gap-sentence">
@@ -111,6 +128,10 @@ export function IncomeVsSpendingChart({ months, incomeValues, spendValues, ancho
       </div>
     </section>
   )
+}
+
+function monthTitle(month: string): string {
+  return format(parseISO(`${month}-01`), 'MMM yyyy')
 }
 
 function formatAxisTick(value: number): string {

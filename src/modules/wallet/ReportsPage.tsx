@@ -202,6 +202,14 @@ export function ReportsPage() {
     [hasEnoughBaseline, categorySpendByMonth, baseline, months, measure, totalSpendByMonth, labelInfoFor, baseMonths],
   )
 
+  // The totals row is the same maths over every expense as one pseudo-category.
+  const trendTotal = useMemo(() => {
+    if (!hasEnoughBaseline) return null
+    const all = new Map([['all', totals.expense]])
+    const info = () => ({ label: 'All spending', color: 'rgb(var(--fg))' })
+    return categoryTrendRows(all, categoryBaseline(all, baseMonths), months, 'amount', totals.expense, info, baseMonths)[0] ?? null
+  }, [hasEnoughBaseline, totals, baseMonths, months])
+
   const chartMonths = months.length > CHART_MAX_MONTHS ? months.slice(months.length - CHART_MAX_MONTHS) : months
   const chartIncome = useMemo(() => pickSeries(chartMonths, totals.income), [chartMonths, totals])
   const chartSpend = useMemo(() => pickSeries(chartMonths, totals.expense), [chartMonths, totals])
@@ -320,7 +328,8 @@ export function ReportsPage() {
             measure={measure}
             onMeasureChange={setMeasure}
             windowLabel={`last ${months.length} months`}
-            monthCount={months.length}
+            months={months}
+            totalRow={trendTotal}
             anchorName={anchorName}
           />
         </div>
