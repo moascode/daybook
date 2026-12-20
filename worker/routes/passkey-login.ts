@@ -75,14 +75,11 @@ passkeyLogin.post('/auth/passkey/login/verify', async (c) => {
     return c.json(FAILED, 401)
   }
 
-  // Compare-and-swap on the counter we verified against, and refuse a challenge
-  // this credential already consumed: that is what makes a replay fail, and what
-  // makes two racing verifies of one assertion yield one session.
-  const won = await c.env.DB.prepare(
-    `UPDATE passkeys SET counter = ?, last_used_at = ?, last_challenge = ?
-     WHERE id = ? AND counter = ? AND (last_challenge IS NULL OR last_challenge <> ?)`,
-  )
-    .bind(newCounter, Date.now(), claims.challenge, row.id, row.counter, claims.challenge)
+  // Compare-and-swap on the counter we verified against (clone detection). The
+  // challenge itself was consumed single-use in takeChallenge, which is what
+  // makes a replay fail.
+  const won = await c.env.DB.prepare('UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ? AND counter = ?')
+    .bind(newCounter, Date.now(), row.id, row.counter)
     .run()
   if (won.meta.changes !== 1) {
     console.error('passkey login rejected: replay or concurrent use', row.id)

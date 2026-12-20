@@ -21,6 +21,7 @@ import { captures } from './routes/captures.ts'
 import { notifications } from './routes/notifications.ts'
 import { search } from './routes/search.ts'
 import { purgeAuthEvents } from './lib/auth-events.ts'
+import { purgeConsumedChallenges } from './lib/passkey-ceremony.ts'
 import { runDigest, runReminders } from './scheduled.ts'
 import { test } from './routes/test.ts'
 import { requestIntegrity } from './lib/request-integrity.ts'
@@ -202,6 +203,7 @@ export default {
       case '10 0 * * *': // 00:10 UTC = 08:10 MYT
         ctx.waitUntil(runDigest(env, 'morning'))
         ctx.waitUntil(purgeAuthEvents(env)) // FEAT-077: 12-month audit retention
+        ctx.waitUntil(purgeConsumedChallenges(env)) // FEAT-080: expired single-use challenge ids
         break
       case '10 13 * * *': // 13:10 UTC = 21:10 MYT
         ctx.waitUntil(runDigest(env, 'evening'))

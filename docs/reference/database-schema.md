@@ -167,6 +167,12 @@ a replay fail). `idx_passkeys_user(user_id)`. Sessions started from one carry
 `auth_method = 'passkey'` and the credential id in `sessions.credential_id`.
 `auth_events.type` gains `passkey_added` and `passkey_removed`.
 
+**`consumed_challenges` (FEAT-080, worker migration 0040 / server 0039).** `id` (the
+challenge's random jti, primary key) and `exp` (epoch ms). A passkey ceremony
+inserts its challenge id before verifying; a conflict means replay and is refused.
+Rows past `exp` are deleted by the 08:10 MYT cron. `passkeys.last_challenge` is
+no longer written (the replay defence moved here); the column stays, unused.
+
 **`capture_tokens.expires_at` (FEAT-084, worker migration 0038 / server 0037).**
 Nullable TEXT, UTC `YYYY-MM-DD HH:MM:SS` (same form as `datetime('now')`). NULL
 means the token never expires. A token whose `expires_at` is not after now is

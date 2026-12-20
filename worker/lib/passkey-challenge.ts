@@ -13,6 +13,8 @@ export interface ChallengeClaims {
   challenge: string
   /** Epoch ms. */
   exp: number
+  /** Random id, consumed on verify so a challenge works once. */
+  jti: string
 }
 
 export const CHALLENGE_COOKIE = '__Host-daybook_pk'
@@ -59,9 +61,9 @@ export async function openChallenge(token: string, secrets: string[], now: numbe
     if (!(await crypto.subtle.verify('HMAC', await hmacKey(secret, 'verify'), macBytes, macInput(payload)))) continue
     try {
       const c = JSON.parse(new TextDecoder().decode(unb64u(payload))) as Partial<ChallengeClaims>
-      if (typeof c.challenge !== 'string' || typeof c.exp !== 'number' || (c.purpose !== 'register' && c.purpose !== 'login')) return null
+      if (typeof c.challenge !== 'string' || typeof c.exp !== 'number' || typeof c.jti !== 'string' || !c.jti || (c.purpose !== 'register' && c.purpose !== 'login')) return null
       if (c.exp < now) return null
-      return { purpose: c.purpose, userId: typeof c.userId === 'string' ? c.userId : null, challenge: c.challenge, exp: c.exp }
+      return { purpose: c.purpose, userId: typeof c.userId === 'string' ? c.userId : null, challenge: c.challenge, exp: c.exp, jti: c.jti }
     } catch {
       return null
     }

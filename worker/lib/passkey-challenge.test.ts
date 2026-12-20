@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { openChallenge, sealChallenge, type ChallengeClaims } from './passkey-challenge.ts'
 
 const claims = (over: Partial<ChallengeClaims> = {}): ChallengeClaims => ({
-  purpose: 'login', userId: null, challenge: 'abc', exp: 2_000, ...over,
+  purpose: 'login', userId: null, challenge: 'abc', exp: 2_000, jti: 'j1', ...over,
 })
 
 test('a sealed challenge opens with the same key', async () => {

@@ -48,7 +48,7 @@ Routes: `worker/routes/passkeys.ts` (own list, register, remove) and
 - **Single use without D1 writes on the options routes.** The challenge cookie
   (`__Host-daybook_pk`, HMAC-sealed, 5 minutes, cleared on every verify attempt)
   carries no state. Replay of a consumed assertion is refused by a compare-and-swap
-  on `passkeys.last_challenge` and the counter, written only after verification.
+  on the single-use `consumed_challenges` id and the counter, written only after verification.
   `SESSION_SECRET_PREVIOUS` (optional) is the previous-key slot.
 - **Rate limit:** new `PASSKEY_LIMITER` binding, 10 a minute per IP, each of
   options and verify keyed separately (README design question 8).

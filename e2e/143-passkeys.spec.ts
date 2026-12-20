@@ -209,7 +209,7 @@ test('a replayed challenge fails: second use of the same assertion and cookie', 
   expect((await verify(page, a)).status()).toBe(200)
   await signOut(page)
   await ctx.addCookies([cookie])
-  expect((await verify(page, a)).status()).toBe(401) // counter did not advance
+  expect((await verify(page, a)).status()).toBe(400) // challenge already consumed
   expect(await signedIn(page)).toBe(false)
 
   // Synced passkeys report 0, so the counter cannot catch a replay: the consumed
@@ -223,8 +223,54 @@ test('a replayed challenge fails: second use of the same assertion and cookie', 
   await page.request.post('/api/test/passkey-counter', { data: { counter: 0 } })
   await signOut(page)
   await ctx.addCookies([cookieB])
-  expect((await verify(page, b)).status()).toBe(401)
+  expect((await verify(page, b)).status()).toBe(400)
   expect(await signedIn(page)).toBe(false)
+  await ctx.close()
+})
+
+test('an OLD challenge and assertion cannot be replayed after a newer sign-in', async ({ browser }) => {
+  const { ctx, page } = await userWithPasskey(browser)
+  const a = await rawAssertion(page)
+  const cookieA = (await ctx.cookies()).find((c) => c.name === COOKIE)!
+  expect((await verify(page, a)).status()).toBe(200)
+  await signOut(page)
+  // A newer sign-in overwrites whatever "latest" memory there was.
+  expect((await verify(page, await rawAssertion(page))).status()).toBe(200)
+  await page.request.post('/api/test/passkey-counter', { data: { counter: 0 } }) // synced passkey: count stays 0
+  await signOut(page)
+  await ctx.addCookies([cookieA])
+  expect((await verify(page, a)).status()).toBe(400) // consumed: refused like an expired one
+  expect(await signedIn(page)).toBe(false)
+  await ctx.close()
+})
+
+test('a registration challenge is single-use too', async ({ browser }) => {
+  const { ctx, page } = await appPage(browser)
+  await addAuthenticator(page)
+  const opts = (await (await page.request.post('/api/auth/passkeys/register/options')).json()) as Record<string, unknown>
+  const cookie = (await ctx.cookies()).find((c) => c.name === COOKIE)!
+  // First use consumes the challenge even though the body is garbage.
+  expect((await page.request.post('/api/auth/passkeys/register/verify', { data: { response: { id: 'x' } } })).status()).toBe(400)
+  await ctx.addCookies([cookie])
+  const res = await page.request.post('/api/auth/passkeys/register/verify', { data: { response: { id: 'x' } } })
+  expect(res.status()).toBe(400)
+  expect(((await res.json()) as { error: string }).error).toMatch(/expired/)
+  expect(opts.challenge).toBeTruthy()
+  await ctx.close()
+})
+
+test('the only way in cannot be removed: the guard is inside the DELETE', async ({ browser }) => {
+  const { ctx, page } = await appPage(browser)
+  const first = await addAuthenticator(page)
+  const one = await rawRegister(page)
+  await first.cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: first.id })
+  await addAuthenticator(page, 'usb')
+  const two = await rawRegister(page)
+  expect([one.status, two.status]).toEqual([201, 201])
+  await page.request.post('/api/test/clear-password') // passwordless: passkeys are the only way in
+  const [d1, d2] = await Promise.all([page.request.delete(`/api/auth/passkeys/${one.id}`), page.request.delete(`/api/auth/passkeys/${two.id}`)])
+  expect([d1.status(), d2.status()].sort()).toEqual([200, 409])
+  expect(((await (await page.request.get('/api/auth/passkeys')).json()) as unknown[]).length).toBe(1)
   await ctx.close()
 })
 

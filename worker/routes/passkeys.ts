@@ -134,23 +134,22 @@ passkeys.delete('/auth/passkeys/:id', async (c) => {
   const userId = await readSession(c)
   if (!userId) return c.json({ error: 'not authenticated' }, 401)
   const id = c.req.param('id')
-  // Same answer for "not yours" and "does not exist": no oracle.
-  const mine = await c.env.DB.prepare('SELECT id FROM passkeys WHERE id = ? AND user_id = ?').bind(id, userId).first()
-  if (!mine) return c.json({ error: 'passkey not found' }, 404)
-
-  // Never remove the last way in. Passwords still exist today, so this only
-  // bites once FEAT-086 has emptied password_hash.
-  const rest = await c.env.DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM passkeys WHERE user_id = ? AND id <> ?) AS others,
-            (SELECT password_hash FROM users WHERE id = ?) AS hash`,
+  // Never remove the last way in. The guard lives inside the DELETE so two
+  // concurrent removals cannot both pass a read-then-delete check. Passwords
+  // still exist today, so this only bites once FEAT-086 has emptied password_hash.
+  const del = await c.env.DB.prepare(
+    `DELETE FROM passkeys WHERE id = ? AND user_id = ?
+       AND (COALESCE((SELECT password_hash FROM users WHERE id = ?), '') <> ''
+            OR (SELECT COUNT(*) FROM passkeys WHERE user_id = ?) > 1)`,
   )
-    .bind(userId, id, userId)
-    .first<{ others: number; hash: string | null }>()
-  if (rest && rest.others === 0 && !rest.hash) {
+    .bind(id, userId, userId, userId)
+    .run()
+  if (del.meta.changes !== 1) {
+    // Refused by the guard, or removed by a concurrent request.
+    const still = await c.env.DB.prepare('SELECT id FROM passkeys WHERE id = ? AND user_id = ?').bind(id, userId).first()
+    if (!still) return c.json({ error: 'passkey not found' }, 404)
     return c.json({ error: 'This is your only way to sign in. Add another passkey before removing it.' }, 409)
   }
-
-  await c.env.DB.prepare('DELETE FROM passkeys WHERE id = ? AND user_id = ?').bind(id, userId).run()
   await recordAuthEvent(c, userId, 'passkey_removed')
   return c.json({ ok: true })
 })

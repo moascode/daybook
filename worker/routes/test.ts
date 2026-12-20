@@ -290,3 +290,12 @@ test.post('/test/passkey-counter', async (c) => {
   await c.env.DB.prepare('UPDATE passkeys SET counter = ? WHERE user_id = ?').bind(b.counter, userId).run()
   return c.json({ status: 'set' })
 })
+
+// FEAT-080: make the caller passwordless (empty hash never verifies), to
+// exercise the "never remove the last way in" guard.
+test.post('/test/clear-password', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  await c.env.DB.prepare("UPDATE users SET password_hash = '' WHERE id = ?").bind(userId).run()
+  return c.json({ status: 'set' })
+})
