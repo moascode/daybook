@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #305](https://github.com/moascode/daybook/pull/305)) · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
 
 # BUG-022 — Budgets says "100% through the money" when overspent
 
@@ -15,4 +15,4 @@
 
 **Impact.** Money figure.
 
-**Still needed?** Yes — a one-line cap contradicts the badge beside it.
+**Still needed?** No — shipped in [PR #305](https://github.com/moascode/daybook/pull/305). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).

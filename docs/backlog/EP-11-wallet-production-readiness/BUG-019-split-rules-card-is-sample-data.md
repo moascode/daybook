@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #305](https://github.com/moascode/daybook/pull/305)) · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
 
 # BUG-019 — Shared "Split rules" card shows hardcoded sample data
 
@@ -14,4 +14,4 @@
 
 **Impact.** Misleading: it describes money being split in a way that never happens.
 
-**Still needed?** Yes — it reads as real configuration.
+**Still needed?** No — shipped in [PR #305](https://github.com/moascode/daybook/pull/305). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).

@@ -259,20 +259,25 @@ async function pendingInvites(db: D1Database, userId: string): Promise<Notificat
 
 /** Recurring bills falling due in the next week. */
 async function billsDue(db: D1Database, userId: string): Promise<Notification | null> {
-  const row = await db
-    .prepare(
-      // FEAT-068: a paused rule notifies nothing.
-      `SELECT COUNT(*) AS n FROM recurring_transactions
-        WHERE user_id = ? AND next_due_date >= ? AND next_due_date <= ? AND paused = 0`,
-    )
-    .bind(userId, todayStr(), businessDatePlus(7))
-    .first<{ n: number }>()
-  const n = Number(row?.n ?? 0)
+  // FEAT-068: a paused rule notifies nothing.
+  // BUG-031: only expense rules are bills; income (salary) is not.
+  const rows = (
+    await db
+      .prepare(
+        `SELECT merchant FROM recurring_transactions
+          WHERE user_id = ? AND type = 'expense' AND next_due_date >= ? AND next_due_date <= ? AND paused = 0
+          ORDER BY next_due_date, merchant`,
+      )
+      .bind(userId, todayStr(), businessDatePlus(7))
+      .all<{ merchant: string | null }>()
+  ).results
+  const n = rows.length
   if (n === 0) return null
+  const names = rows.slice(0, 3).map((r) => (r.merchant ?? '').trim() || 'Unnamed bill')
   return {
     kind: 'bills',
     title: n === 1 ? '1 bill due soon' : `${n} bills due soon`,
-    body: 'Falling due in the next seven days.',
+    body: `${names.join(', ')}${n > 3 ? ` and ${n - 3} more` : ''} — due in the next seven days.`,
     url: '/wallet/recurring',
     attention: true,
   }
