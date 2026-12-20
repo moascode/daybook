@@ -1,0 +1,68 @@
+> **Status:** Live · **Last verified:** 2026-12-20
+
+# EP-11 bug run: decision log (2026-12-20)
+
+An unsupervised run fixed EP-11's bugs in seven batches, one PR each. The owner
+waived the daybook-flow gates and asked for every judgement call to be written
+down here instead of asked. Each entry lists the options, the choice, the reason
+and how to undo it.
+
+## Run-wide
+
+### D-01 · Where this log lives
+- **Options:** a top-level doc; the epic folder.
+- **Chose:** `EP-11-wallet-production-readiness/decisions-2026-12-20.md`, as asked.
+  `scripts/backlog.mjs check` rejected any non-item file in an epic folder, so it now also
+  accepts `decisions-YYYY-MM-DD.md`.
+- **Undo:** move this file to `docs/archive/` and revert the regex in `scripts/backlog.mjs`.
+
+### D-02 · What "move to Shipped" means
+- **Options:** move each item file to `docs/archive/ep-11-…/` with a Shipped table (the EP-06/07 pattern);
+  or set `Status: Shipped`, link the PR, and keep the file where it is (the BUG-013 pattern).
+- **Chose:** keep the file in place, set `Shipped` with the PR link, and update the index row.
+  The epic stays open for its FEAT items, so archiving half of it now would scatter it.
+- **Undo:** archive the shipped files when EP-11 closes.
+
+### D-03 · Who built batch 1
+- daybook-flow says never generate code with Haiku. The owner's brief said "Haiku to build" for
+  batch 1, and the owner's brief wins. The changes were exactly specified edits. Sonnet reviewed them.
+
+### D-04 · How each bug was reproduced
+- Items marked "checked in the code" were confirmed by reading the cited line before fixing.
+  The new e2e spec for each item is the reproduction on the local app. A spec is written so that
+  it fails without the fix. Visual items (batch 5) were also checked in the Browser pane.
+
+## Batch 1: quick fixes
+
+### BUG-031 · Wording of the bills notice
+- **Chose:** the title stays "N bills due soon". The body now names up to three rules by merchant,
+  then "and N more", ending "— due in the next seven days." A rule with no merchant reads "Unnamed bill".
+  Only `type = 'expense'` rules count.
+- **Undo:** revert `billsDue` in `worker/lib/notifications.ts`.
+
+### BUG-028 · What sign a card balance has
+- **Options:** (a) keep "debt is negative" and say so on the form; (b) treat a card's opening balance
+  as an amount owed and flip it; (c) a data migration flipping existing card balances.
+- **Chose:** (a). Transactions on a card already push its balance negative, so the rest of the app
+  already treats debt as negative. Use is now `max(0, −balance) / limit`, so an overpaid card shows 0%.
+  For type Card, the form hint says "For a card, enter what you owe as a negative amount, e.g. -500."
+  (b) and (c) would silently change existing balances.
+- **Noticeable:** a card that someone entered with a positive balance meaning debt now shows 0% used
+  and adds to total balance until they edit it to a negative figure.
+- **Undo:** revert the two lines in `AccountCard.tsx` and `AccountForm.tsx`.
+
+### BUG-019 · Removing the Split rules card
+- Removed outright, with no "coming soon" placeholder. FEAT-025 tracks the real feature.
+- **Undo:** restore the `split-rules` section in `SharedPage.tsx` from git.
+
+### BUG-022 · The over-budget percentage
+- The sentence shows the uncapped percentage, for example "161% through the money". The bar width
+  stays capped at 100%.
+
+### BUG-031 · Client badge count too
+- The Sonnet review found that `useNotificationBadges.ts` also counted income rules. Nothing renders that
+  count today, but it now gets the same `type === 'expense'` filter, so the two counts cannot drift apart.
+
+### BUG-028 · Card form hint copy
+- For cards only, the hint "Starting balance — included in the computed balance" is replaced, not added to.
+  Every other account type keeps the old text.

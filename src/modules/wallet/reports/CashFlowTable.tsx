@@ -19,7 +19,7 @@ export function CashFlowTable({ rows, anchorMonth, totalKept, monthCount }: Cash
     <section className="card card-pad c5" data-testid="cash-flow">
       <div className="card-head">
         <div className="card-title">Cash flow</div>
-        <Link className="section-action" to="/wallet/transactions">
+        <Link className="section-action" to="/wallet">
           Full ledger <ChevronRight className="icon-sm" />
         </Link>
       </div>

@@ -279,7 +279,9 @@ export function BudgetsPage() {
   // deliberately shows the configured limit so rollover's effect is visible.
   const totalBudgeted = budgets.reduce((sum, b) => sum + effectiveLimit(b, spendingHistory, currentMonth, historyReady), 0)
   const totalSpent = budgets.reduce((sum, b) => sum + (activeSpending.get(b.categoryId) ?? 0), 0)
-  const monthPct = totalBudgeted > 0 ? Math.min((totalSpent / totalBudgeted) * 100, 100) : 0
+  const spentPct = totalBudgeted > 0 ? (totalSpent / totalBudgeted) * 100 : 0
+  // BUG-022: cap only the bar width; the sentence shows the real figure.
+  const monthPct = Math.min(spentPct, 100)
 
   const leftToSpend = totalBudgeted - totalSpent
   const perDay = daysRemaining > 0 ? leftToSpend / daysRemaining : leftToSpend
@@ -367,7 +369,7 @@ export function BudgetsPage() {
                 <div className="card-title">{isMonthMode ? monthLabel : 'Rolling 30 days'}</div>
                 {isMonthMode && (
                   <div className="card-sub">
-                    You are {Math.round(elapsed * 100)}% through the month and {Math.round(monthPct)}% through the money
+                    You are {Math.round(elapsed * 100)}% through the month and <span data-testid="budgets-money-pct">{Math.round(spentPct)}%</span> through the money
                   </div>
                 )}
               </div>

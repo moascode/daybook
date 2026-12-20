@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #305](https://github.com/moascode/daybook/pull/305)) · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
 
 # BUG-028 — Card usage uses the absolute balance, and card debt adds to total balance
 
@@ -12,4 +12,4 @@
 
 **Impact.** Money figure.
 
-**Still needed?** Yes.
+**Still needed?** No — shipped in [PR #305](https://github.com/moascode/daybook/pull/305). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).

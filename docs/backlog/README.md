@@ -168,19 +168,19 @@ files.
 | ID | Type | Title | Still needed? |
 |---|---|---|---|
 | [BUG-018](EP-11-wallet-production-readiness/BUG-018-own-share-counted-as-claim.md) | Bug | Your own share of a split counts as a claim to review | Yes — verified; the payer is told to review claims that do not exist |
-| [BUG-019](EP-11-wallet-production-readiness/BUG-019-split-rules-card-is-sample-data.md) | Bug | Shared "Split rules" card shows hardcoded sample data | Yes — it reads as real configuration |
+| [BUG-019](EP-11-wallet-production-readiness/BUG-019-split-rules-card-is-sample-data.md) | Bug | Shared "Split rules" card shows hardcoded sample data | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |
 | [BUG-020](EP-11-wallet-production-readiness/BUG-020-net-worth-zero-before-account-created.md) | Bug | Net worth history is zero before an account's creation date | Yes — hits anyone who imports older statements into a new account |
 | [BUG-021](EP-11-wallet-production-readiness/BUG-021-reports-this-month-and-partial-baseline.md) | Bug | Reports calls last month "this month" and trends from a partial first month | Yes — both sentences are wrong on screen |
-| [BUG-022](EP-11-wallet-production-readiness/BUG-022-budget-percent-capped.md) | Bug | Budgets says "100% through the money" when overspent | Yes — a one-line cap contradicts the badge beside it |
+| [BUG-022](EP-11-wallet-production-readiness/BUG-022-budget-percent-capped.md) | Bug | Budgets says "100% through the money" when overspent | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |
 | [BUG-023](EP-11-wallet-production-readiness/BUG-023-goals-count-whole-balance.md) | Bug | Goals treat the whole account balance as saved | Yes — needs an owner call: per-goal amounts require a schema change |
 | [BUG-024](EP-11-wallet-production-readiness/BUG-024-refunds-count-as-income.md) | Bug | Refunds count as income | Yes — every refund inflates income and the savings rate |
 | [BUG-025](EP-11-wallet-production-readiness/BUG-025-budget-projection-spreads-lump-bills.md) | Bug | Budget projection spreads one-off bills over the whole month | Yes — rent in a budgeted category makes the forecast wrong all month |
 | [BUG-026](EP-11-wallet-production-readiness/BUG-026-csv-debit-credit-columns.md) | Bug | CSV import breaks on separate Debit and Credit columns | Yes — checked in the code; the most common bank export shape fails |
 | [BUG-027](EP-11-wallet-production-readiness/BUG-027-card-statement-sign-and-payment.md) | Bug | Card statement import gets signs wrong and counts card payments twice | Yes — inflates income every month for anyone with a card |
-| [BUG-028](EP-11-wallet-production-readiness/BUG-028-card-utilisation-abs.md) | Bug | Card usage uses the absolute balance, and card debt adds to total balance | Yes |
+| [BUG-028](EP-11-wallet-production-readiness/BUG-028-card-utilisation-abs.md) | Bug | Card usage uses the absolute balance, and card debt adds to total balance | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |
 | [BUG-029](EP-11-wallet-production-readiness/BUG-029-recurring-resume-backposts.md) | Bug | Resuming a recurring rule posts every missed charge; Post now duplicates imported bills | Yes — checked in the code |
-| [BUG-030](EP-11-wallet-production-readiness/BUG-030-full-ledger-link-broken.md) | Bug | Reports "Full ledger" opens an error page | Yes — one-line fix |
-| [BUG-031](EP-11-wallet-production-readiness/BUG-031-bell-counts-income-as-bills.md) | Bug | Bell's "bills due soon" counts recurring income and names nothing | Yes |
+| [BUG-030](EP-11-wallet-production-readiness/BUG-030-full-ledger-link-broken.md) | Bug | Reports "Full ledger" opens an error page | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |
+| [BUG-031](EP-11-wallet-production-readiness/BUG-031-bell-counts-income-as-bills.md) | Bug | Bell's "bills due soon" counts recurring income and names nothing | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |
 | [BUG-032](EP-11-wallet-production-readiness/BUG-032-capture-rejects-refunds.md) | Bug | Phone capture rejects refunds and negative amounts | Yes |
 | [BUG-033](EP-11-wallet-production-readiness/BUG-033-bulk-bar-offscreen.md) | Bug | Bulk action bar renders off-screen on long lists | Yes |
 | [BUG-034](EP-11-wallet-production-readiness/BUG-034-phone-hides-page-actions.md) | Bug | Phone hides page actions with no replacement | Yes — checked in the code |

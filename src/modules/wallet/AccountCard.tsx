@@ -67,8 +67,9 @@ export function AccountCard({
   // one type the mockup swaps its sparkline for a utilization bar. Only when
   // a limit is actually set; a card with none falls back to the sparkline
   // like every other account rather than showing a bar with nothing to show.
+  // BUG-028: a card's debt is a negative balance; an overpaid (positive) card has used 0%.
   const utilization = account.type === 'card' && account.creditLimit
-    ? Math.min(100, (Math.abs(balance ?? 0) / account.creditLimit) * 100)
+    ? Math.min(100, (Math.max(0, -(balance ?? 0)) / account.creditLimit) * 100)
     : null
 
   // "Last updated" is about activity, which isn't the useful question for a
