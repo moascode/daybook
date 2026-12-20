@@ -46,6 +46,7 @@ every item under it still needed?* Both are answered in the epic's own file.
 | [EP-08](EP-08-trips-module/README.md) | Trips module | 8 | **Needs decision** |
 | [EP-09](EP-09-day-module/README.md) | Day module | 6 | Open |
 | [EP-10](EP-10-cross-cutting/README.md) | Cross-cutting | 4 | Open |
+| [EP-11](EP-11-wallet-production-readiness/README.md) | Wallet production readiness | 44 | Open |
 
 ## Items, by epic
 
@@ -161,6 +162,55 @@ files.
 | [FEAT-048](EP-10-cross-cutting/FEAT-048-page-states.md) | Feature | Empty, loading and error states for every page | Yes — rule 10 makes this non-optional |
 | [FEAT-049](EP-10-cross-cutting/FEAT-049-density-toggle.md) | Feature | Density toggle | Question it — nobody has asked for it |
 | [FEAT-050](EP-10-cross-cutting/FEAT-050-number-formatting-rules.md) | Feature | Number-formatting rules (D-9) | Yes — but resolve D-9 first |
+
+### [EP-11](EP-11-wallet-production-readiness/README.md) — Wallet production readiness
+
+| ID | Type | Title | Still needed? |
+|---|---|---|---|
+| [BUG-018](EP-11-wallet-production-readiness/BUG-018-own-share-counted-as-claim.md) | Bug | Your own share of a split counts as a claim to review | Yes — verified; the payer is told to review claims that do not exist |
+| [BUG-019](EP-11-wallet-production-readiness/BUG-019-split-rules-card-is-sample-data.md) | Bug | Shared "Split rules" card shows hardcoded sample data | Yes — it reads as real configuration |
+| [BUG-020](EP-11-wallet-production-readiness/BUG-020-net-worth-zero-before-account-created.md) | Bug | Net worth history is zero before an account's creation date | Yes — hits anyone who imports older statements into a new account |
+| [BUG-021](EP-11-wallet-production-readiness/BUG-021-reports-this-month-and-partial-baseline.md) | Bug | Reports calls last month "this month" and trends from a partial first month | Yes — both sentences are wrong on screen |
+| [BUG-022](EP-11-wallet-production-readiness/BUG-022-budget-percent-capped.md) | Bug | Budgets says "100% through the money" when overspent | Yes — a one-line cap contradicts the badge beside it |
+| [BUG-023](EP-11-wallet-production-readiness/BUG-023-goals-count-whole-balance.md) | Bug | Goals treat the whole account balance as saved | Yes — needs an owner call: per-goal amounts require a schema change |
+| [BUG-024](EP-11-wallet-production-readiness/BUG-024-refunds-count-as-income.md) | Bug | Refunds count as income | Yes — every refund inflates income and the savings rate |
+| [BUG-025](EP-11-wallet-production-readiness/BUG-025-budget-projection-spreads-lump-bills.md) | Bug | Budget projection spreads one-off bills over the whole month | Yes — rent in a budgeted category makes the forecast wrong all month |
+| [BUG-026](EP-11-wallet-production-readiness/BUG-026-csv-debit-credit-columns.md) | Bug | CSV import breaks on separate Debit and Credit columns | Yes — checked in the code; the most common bank export shape fails |
+| [BUG-027](EP-11-wallet-production-readiness/BUG-027-card-statement-sign-and-payment.md) | Bug | Card statement import gets signs wrong and counts card payments twice | Yes — inflates income every month for anyone with a card |
+| [BUG-028](EP-11-wallet-production-readiness/BUG-028-card-utilisation-abs.md) | Bug | Card usage uses the absolute balance, and card debt adds to total balance | Yes |
+| [BUG-029](EP-11-wallet-production-readiness/BUG-029-recurring-resume-backposts.md) | Bug | Resuming a recurring rule posts every missed charge; Post now duplicates imported bills | Yes — checked in the code |
+| [BUG-030](EP-11-wallet-production-readiness/BUG-030-full-ledger-link-broken.md) | Bug | Reports "Full ledger" opens an error page | Yes — one-line fix |
+| [BUG-031](EP-11-wallet-production-readiness/BUG-031-bell-counts-income-as-bills.md) | Bug | Bell's "bills due soon" counts recurring income and names nothing | Yes |
+| [BUG-032](EP-11-wallet-production-readiness/BUG-032-capture-rejects-refunds.md) | Bug | Phone capture rejects refunds and negative amounts | Yes |
+| [BUG-033](EP-11-wallet-production-readiness/BUG-033-bulk-bar-offscreen.md) | Bug | Bulk action bar renders off-screen on long lists | Yes |
+| [BUG-034](EP-11-wallet-production-readiness/BUG-034-phone-hides-page-actions.md) | Bug | Phone hides page actions with no replacement | Yes — checked in the code |
+| [BUG-035](EP-11-wallet-production-readiness/BUG-035-phone-layout-overflow.md) | Bug | Budgets rows and Week rhythm overflow on phone | Yes |
+| [BUG-036](EP-11-wallet-production-readiness/BUG-036-silent-filter-failure.md) | Bug | A failed fetch leaves a stale list with no error | Yes |
+| [BUG-037](EP-11-wallet-production-readiness/BUG-037-partner-share-uncategorised.md) | Bug | A partner's share of shared spending is uncategorised and floods their ledger | Yes — the second user's analytics are meaningless |
+| [BUG-038](EP-11-wallet-production-readiness/BUG-038-shared-notifications-and-badges.md) | Bug | Shared badge never clears and the bell is silent on counter-offers and payments | Yes |
+| [BUG-039](EP-11-wallet-production-readiness/BUG-039-csv-junk-rows-imported.md) | Bug | CSV import pre-ticks failed, invalid-date and total rows | Yes |
+| [BUG-040](EP-11-wallet-production-readiness/BUG-040-rules-skip-manual-entries.md) | Bug | Merchant rules don't apply to hand-entered transactions | Yes |
+| [FEAT-087](EP-11-wallet-production-readiness/FEAT-087-reconcile-balance.md) | Feature | Reconcile an account to its real balance | Yes — the biggest gap; nothing catches drift |
+| [FEAT-088](EP-11-wallet-production-readiness/FEAT-088-confirm-variable-bills.md) | Feature | Confirm variable recurring bills before posting | Yes |
+| [FEAT-089](EP-11-wallet-production-readiness/FEAT-089-yearly-recurrence.md) | Feature | Yearly recurring bills | Yes — road tax and insurance cannot be entered |
+| [FEAT-090](EP-11-wallet-production-readiness/FEAT-090-overview-what-needs-me.md) | Feature | Overview: safe to spend and what needs you | Yes |
+| [FEAT-091](EP-11-wallet-production-readiness/FEAT-091-phone-transactions-first.md) | Feature | Phone: show transactions on the first screen | Yes |
+| [FEAT-092](EP-11-wallet-production-readiness/FEAT-092-review-queue.md) | Feature | One Review queue for imports and captures | Question it — Imports also holds batch history |
+| [FEAT-093](EP-11-wallet-production-readiness/FEAT-093-month-close.md) | Feature | Month close routine | Yes — the most distinctive idea for a two-person household |
+| [FEAT-094](EP-11-wallet-production-readiness/FEAT-094-credit-card-statement-pay.md) | Feature | Credit card: statement amount and Pay card | Yes |
+| [FEAT-095](EP-11-wallet-production-readiness/FEAT-095-budget-daily-allowance.md) | Feature | Budgets: amount left per day and move between budgets | Yes |
+| [FEAT-096](EP-11-wallet-production-readiness/FEAT-096-recurring-forecast.md) | Feature | Recurring: 30-day balance forecast and paid bills on the calendar | Yes |
+| [FEAT-097](EP-11-wallet-production-readiness/FEAT-097-reports-drill-through.md) | Feature | Reports: open the transactions behind a figure | Yes |
+| [FEAT-098](EP-11-wallet-production-readiness/FEAT-098-shared-one-settle-action.md) | Feature | Shared: one headline and one Settle button | Question it — the parts exist; this is layout |
+| [FEAT-099](EP-11-wallet-production-readiness/FEAT-099-receipt-attachments.md) | Feature | Attach a receipt to a transaction | Question it — needs file storage (R2), a new service |
+| [FEAT-100](EP-11-wallet-production-readiness/FEAT-100-tax-relief-summary.md) | Feature | Tax-relief tag and year-end total | Yes — small if built on existing tags |
+| [FEAT-101](EP-11-wallet-production-readiness/FEAT-101-free-until-payday.md) | Feature | Free until payday: one honest spending figure | Yes — the main idea of the second review; takes in parts of FEAT-090/095/096 |
+| [FEAT-102](EP-11-wallet-production-readiness/FEAT-102-pots-and-sinking-funds.md) | Feature | Pots: money set aside for goals and yearly bills | Needs decision — the schema-change option for BUG-023 |
+| [FEAT-103](EP-11-wallet-production-readiness/FEAT-103-month-letter-and-year-review.md) | Feature | Month letter and year in review | Yes — no API spend; fix BUG-020/021/024 first |
+| [FEAT-104](EP-11-wallet-production-readiness/FEAT-104-notice-whats-missing.md) | Feature | Notice what's missing | Yes — cheap rule checks, includes the unshipped capture silence detector |
+| [FEAT-105](EP-11-wallet-production-readiness/FEAT-105-unsaved-changes-guard.md) | Feature | Warn before throwing away a typed transaction | Yes |
+| [FEAT-106](EP-11-wallet-production-readiness/FEAT-106-composer-local-parse.md) | Feature | Composer understands dates, accounts and income without AI | Yes — the app must stay fully usable with no key |
+| [FEAT-107](EP-11-wallet-production-readiness/FEAT-107-transactions-pagination.md) | Feature | Paginate transactions instead of fetching all | Yes — before history grows |
 
 ---
 
