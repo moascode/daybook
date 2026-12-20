@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { Context, MiddlewareHandler } from 'hono'
 import type { AppEnv } from '../types.ts'
 import { hashPassword, needsRehash, verifyPassword } from '../crypto.ts'
-import { createSession, destroySession, readSession } from '../session.ts'
+import { createSession, currentAuthMethod, destroySession, readSession } from '../session.ts'
 import { seedUserDefaults } from '../seed.ts'
 import { recordAuthEvent } from '../lib/auth-events.ts'
 import { requireRecentAuth } from '../lib/step-up.ts'
@@ -162,7 +162,8 @@ auth.get('/auth/me', async (c) => {
   // Session outlived its user (deleted account) — treat as unauthenticated.
   if (!user) return c.json({ error: 'not authenticated' }, 401)
 
-  return c.json({ user })
+  // FEAT-082: a session made by a recovery code can only enrol a passkey.
+  return c.json({ user, enrolmentOnly: (await currentAuthMethod(c)) === 'recovery' })
 })
 
 // GET /api/auth/events — the caller's own audit trail, newest first. Scoped by

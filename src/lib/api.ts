@@ -27,6 +27,14 @@ export function setUnauthorizedHandler(fn: (() => void) | null): void {
   onUnauthorized = fn
 }
 
+// FEAT-082: a session made by a recovery code is enrolment-only; any other route
+// answers 403 `enrolment_only`. The app registers a handler that switches to the
+// "add a passkey" screen, so a stale tab never shows a bare failure.
+let onEnrolmentOnly: (() => void) | null = null
+export function setEnrolmentOnlyHandler(fn: (() => void) | null): void {
+  onEnrolmentOnly = fn
+}
+
 // Cloudflare Access (FEAT-073). Once its session expires, an /api call gets a
 // redirect to the Access login (or its HTML), never JSON. Without detection
 // that surfaces as a parse error or a bare "Failed to fetch". The app registers
@@ -114,6 +122,7 @@ async function request<T>(method: string, path: string, body?: unknown, retried 
     } catch {
       // response body wasn't JSON — keep the generic message
     }
+    if (res.status === 403 && code === 'enrolment_only') onEnrolmentOnly?.()
     if (res.status === 403 && code === 'step_up_required' && onStepUp && !retried) {
       if (await onStepUp(method_ === 'passkey' ? 'passkey' : 'password')) return request<T>(method, path, body, true)
       throw new ApiError(403, 'Not confirmed, so nothing was changed.', code)

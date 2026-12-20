@@ -19,6 +19,9 @@ const LABELS: Record<string, string> = {
   passkey_removed: 'Passkey removed',
   step_up: 'Identity re-confirmed',
   step_up_failed: 'Re-confirmation failed',
+  recovery_codes_generated: 'Recovery codes generated',
+  recovery_code_used: 'Recovery code used',
+  recovery_cap_hit: 'Recovery attempts paused (daily limit reached)',
   session_revoked: 'Session revoked',
   signed_out_everywhere: 'Signed out everywhere',
 }

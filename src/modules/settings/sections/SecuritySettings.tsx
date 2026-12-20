@@ -1,4 +1,5 @@
 import { PasskeysCard } from '../PasskeysCard'
+import { RecoveryCodesCard } from '../RecoveryCodesCard'
 import { SessionsCard } from '../SessionsCard'
 import { RecentActivityCard } from '../RecentActivityCard'
 
@@ -9,6 +10,7 @@ export function SecuritySettings() {
       <h1 className="page-title mb-6">Security</h1>
       <div className="space-y-5">
         <PasskeysCard />
+        <RecoveryCodesCard />
         <SessionsCard />
         <RecentActivityCard />
       </div>

@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
 import type { AppEnv, Env } from './types.ts'
 import { health } from './routes/health.ts'
@@ -7,6 +8,7 @@ import { authSessions } from './routes/auth-sessions.ts'
 import { passkeys } from './routes/passkeys.ts'
 import { passkeyLogin } from './routes/passkey-login.ts'
 import { stepUp } from './routes/step-up.ts'
+import { recoveryCodes } from './routes/recovery-codes.ts'
 import { tasks } from './routes/tasks.ts'
 import { habits } from './routes/habits.ts'
 import { settings } from './routes/settings.ts'
@@ -76,6 +78,7 @@ app.route('/api', authSessions)
 app.route('/api', passkeys)
 app.route('/api', passkeyLogin)
 app.route('/api', stepUp)
+app.route('/api', recoveryCodes)
 
 // /assets/* (hashed Vite chunks) is normally served straight off Cloudflare's
 // asset pipeline without ever reaching this Worker — wrangler.toml's
@@ -178,6 +181,8 @@ app.notFound((c) => c.json({ error: 'not found' }, 404))
 // the client already parses (src/lib/api.ts), instead of a stack page.
 // Mirrors server/index.ts:90-100.
 app.onError((err, c) => {
+  // FEAT-082: carries its own body (code `enrolment_only`).
+  if (err instanceof HTTPException && err.res) return err.getResponse()
   const status =
     typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number'
       ? err.status

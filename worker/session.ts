@@ -1,6 +1,7 @@
 import type { Context } from 'hono'
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie'
 import type { AppEnv } from './types.ts'
+import { allowedForEnrolment, enrolmentOnlyError, ENROLMENT_TTL_MS } from './lib/enrolment-scope.ts'
 
 // Server-side sessions backed by the D1 `sessions` table, replacing
 // express-session + SqliteSessionStore.
@@ -23,6 +24,7 @@ const TOUCH_MS = 1000 * 60 * 60 // last_seen_at / idle slide written at most hou
 
 interface SessionRow {
   user_id: string | null
+  auth_method: string | null
   last_seen_at: number
   idle_expires_at: number
   absolute_expires_at: number
@@ -109,7 +111,7 @@ export async function readSession(c: Context<AppEnv>): Promise<string | null> {
 
   // One primary-key lookup per request; the only write is the hourly touch.
   const row = await c.env.DB.prepare(
-    'SELECT user_id, last_seen_at, idle_expires_at, absolute_expires_at FROM sessions WHERE sid = ?',
+    'SELECT user_id, auth_method, last_seen_at, idle_expires_at, absolute_expires_at FROM sessions WHERE sid = ?',
   )
     .bind(key)
     .first<SessionRow>()
@@ -119,6 +121,13 @@ export async function readSession(c: Context<AppEnv>): Promise<string | null> {
   if (row.idle_expires_at < now || row.absolute_expires_at < now) {
     await c.env.DB.prepare('DELETE FROM sessions WHERE sid = ?').bind(key).run()
     return null
+  }
+
+  // FEAT-082: an enrolment-only session is refused everywhere off its allow-list.
+  // Every authenticated route reads the session through here, so this is the one
+  // choke point. Thrown, so no handler can forget to check it.
+  if (row.auth_method === 'recovery' && !allowedForEnrolment(c.req.method, new URL(c.req.url).pathname)) {
+    throw enrolmentOnlyError()
   }
 
   if (now - row.last_seen_at >= TOUCH_MS) {
@@ -140,7 +149,7 @@ export async function readSession(c: Context<AppEnv>): Promise<string | null> {
 export async function createSession(
   c: Context<AppEnv>,
   userId: string,
-  how: { method: 'password' | 'passkey'; credentialId?: string } = { method: 'password' },
+  how: { method: 'password' | 'passkey' | 'recovery'; credentialId?: string } = { method: 'password' },
 ): Promise<void> {
   const secret = secretOf(c)
 
@@ -151,7 +160,8 @@ export async function createSession(
 
   const sid = newSid()
   const now = Date.now()
-  const absolute = now + ABSOLUTE_MS
+  // A recovery-code session (FEAT-082) lives ten minutes in total, idle or not.
+  const absolute = now + (how.method === 'recovery' ? ENROLMENT_TTL_MS : ABSOLUTE_MS)
   const country = countryOf(c)
 
   // There is no cron sweeping this table, so login purges dead rows: one extra
@@ -166,12 +176,12 @@ export async function createSession(
          VALUES (?, '{}', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
-        await hashSid(sid), absolute, userId, now, now, now + IDLE_MS, absolute,
+        await hashSid(sid), absolute, userId, now, now, Math.min(now + IDLE_MS, absolute), absolute,
         how.method, how.credentialId ?? null, deviceOf(c), country, now, // a fresh sign-in is itself a step-up (FEAT-081)
       ),
   ])
 
-  await setSignedCookie(c, COOKIE, sid, secret, { ...cookieOpts(), maxAge: ABSOLUTE_MS / 1000 })
+  await setSignedCookie(c, COOKIE, sid, secret, { ...cookieOpts(), maxAge: Math.floor((absolute - now) / 1000) })
 }
 
 /** Delete the session row and clear the cookie. */
@@ -181,4 +191,12 @@ export async function destroySession(c: Context<AppEnv>): Promise<void> {
     await c.env.DB.prepare('DELETE FROM sessions WHERE sid = ?').bind(await hashSid(sid)).run()
   }
   deleteCookie(c, COOKIE, cookieOpts())
+}
+
+/** The `auth_method` of the caller's live session ('passkey', 'password', 'recovery'), or null. */
+export async function currentAuthMethod(c: Context<AppEnv>): Promise<string | null> {
+  const key = await currentSessionKey(c)
+  if (!key) return null
+  const row = await c.env.DB.prepare('SELECT auth_method FROM sessions WHERE sid = ?').bind(key).first<{ auth_method: string | null }>()
+  return row?.auth_method ?? null
 }

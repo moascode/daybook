@@ -3,7 +3,7 @@ import { generateRegistrationOptions, verifyRegistrationResponse } from '@simple
 import type { RegistrationResponseJSON } from '@simplewebauthn/server'
 import { isoBase64URL } from '@simplewebauthn/server/helpers'
 import type { AppEnv } from '../types.ts'
-import { deviceOf, readSession } from '../session.ts'
+import { createSession, currentAuthMethod, deviceOf, readSession } from '../session.ts'
 import { alertHighRisk, recordAuthEvent } from '../lib/auth-events.ts'
 import { requireRecentAuth } from '../lib/step-up.ts'
 import { issueChallenge, relyingParty, takeChallenge } from '../lib/passkey-ceremony.ts'
@@ -128,7 +128,14 @@ passkeys.post('/auth/passkeys/register/verify', requireRecentAuth, async (c) => 
 
   await recordAuthEvent(c, userId, 'passkey_added')
   await alertHighRisk(c, userId, body.pushEndpoint)
-  return c.json({ id: cred.id, name }, 201)
+  // FEAT-082: the one thing an enrolment-only session may do. The passkey is now
+  // on file, so trade the ten-minute session for a full one (design 4, step 2).
+  const upgraded = (await currentAuthMethod(c)) === 'recovery'
+  if (upgraded) {
+    await createSession(c, userId, { method: 'passkey', credentialId: cred.id })
+    await recordAuthEvent(c, userId, 'login')
+  }
+  return c.json({ id: cred.id, name, signedIn: upgraded }, 201)
 })
 
 passkeys.delete('/auth/passkeys/:id', requireRecentAuth, async (c) => {

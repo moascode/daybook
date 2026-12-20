@@ -99,7 +99,7 @@ this backlog exists to answer.
 | [FEAT-079](EP-05-production-hardening/FEAT-079-high-risk-push-alerts.md) | Feature | Push alerts for high-risk auth events | **Shipped** — P2 |
 | [FEAT-080](EP-05-production-hardening/FEAT-080-passkeys.md) | Feature | Passkey registration and login, alongside passwords | **Shipped** — P3 |
 | [FEAT-081](EP-05-production-hardening/FEAT-081-step-up-reauth.md) | Feature | Step-up re-authentication for sensitive operations | **Shipped** — P3 |
-| [FEAT-082](EP-05-production-hardening/FEAT-082-recovery-codes.md) | Feature | Recovery codes and enrolment-only sessions | **Yes** — P4, schema |
+| [FEAT-082](EP-05-production-hardening/FEAT-082-recovery-codes.md) | Feature | Recovery codes and enrolment-only sessions | **Shipped** — P4 |
 | [FEAT-083](EP-05-production-hardening/FEAT-083-break-glass-enrolment.md) | Feature | Break-glass enrolment workflow | **Yes** — P4, schema |
 | [FEAT-084](EP-05-production-hardening/FEAT-084-capture-token-expiry.md) | Feature | Optional expiry on capture tokens | **Shipped** — unphased |
 | [FEAT-085](EP-05-production-hardening/FEAT-085-anthropic-key-encryption.md) | Feature | Encrypt the Anthropic key at rest | Yes — unphased |

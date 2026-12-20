@@ -4,6 +4,7 @@ import { readSession } from '../session.ts'
 import { runReminders } from '../scheduled.ts'
 import { purgeAuthEvents } from '../lib/auth-events.ts'
 import { isValidRemindAt } from '../lib.ts'
+import { malaysiaDay } from '../lib/recovery-codes.ts'
 
 // Test-only routes. Mounted only when DAYBOOK_TEST === '1' (set in
 // wrangler.toml's [env.dev]). The e2e suite achieves per-test isolation by
@@ -41,6 +42,8 @@ const WIPE_ORDER = [
   'sessions',
   'auth_events',
   'passkeys',
+  'recovery_codes',
+  'recovery_attempts',
   'users',
 ]
 
@@ -298,4 +301,36 @@ test.post('/test/clear-password', async (c) => {
   if (!userId) return c.json({ error: 'not authenticated' }, 401)
   await c.env.DB.prepare("UPDATE users SET password_hash = '' WHERE id = ?").bind(userId).run()
   return c.json({ status: 'set' })
+})
+
+// FEAT-082: set today's global redemption-attempt count, to reach the daily cap
+// without sending hundreds of requests.
+test.post('/test/recovery-attempts', async (c) => {
+  const b = await c.req.json<{ count?: number }>().catch(() => ({}) as { count?: number })
+  if (!Number.isInteger(b.count)) return c.json({ error: 'count is required' }, 400)
+  await c.env.DB.prepare(
+    'INSERT INTO recovery_attempts (day, count) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET count = excluded.count',
+  )
+    .bind(malaysiaDay(), b.count)
+    .run()
+  return c.json({ status: 'set' })
+})
+
+// FEAT-082: an enrolment-only session can reach no /test route (that is the
+// point), so inspect and age it by username. Returns its lifetime, and with
+// `expire` pushes its expiry into the past. `pushLog` is the last alert's target list.
+test.post('/test/recovery-session', async (c) => {
+  const b = await c.req.json<{ username?: string; expire?: boolean }>().catch(() => ({}) as { username?: string; expire?: boolean })
+  const row = await c.env.DB.prepare(
+    `SELECT s.sid, s.created_at, s.absolute_expires_at, u.id AS user_id FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE u.username = ? AND s.auth_method = 'recovery'`,
+  )
+    .bind(b.username ?? '')
+    .first<{ sid: string; created_at: number; absolute_expires_at: number; user_id: string }>()
+  if (!row) return c.json({ error: 'no recovery session' }, 404)
+  if (b.expire) await c.env.DB.prepare('UPDATE sessions SET absolute_expires_at = ? WHERE sid = ?').bind(Date.now() - 1000, row.sid).run()
+  const log = await c.env.DB.prepare("SELECT value FROM settings WHERE user_id = ? AND key = '_test_push_log'")
+    .bind(row.user_id)
+    .first<{ value: string }>()
+  return c.json({ ttlMs: row.absolute_expires_at - row.created_at, pushLog: log ? (JSON.parse(log.value) as string[]) : null })
 })

@@ -1,4 +1,4 @@
-> **Status:** Live · **Last verified:** 2026-12-19
+> **Status:** Live · **Last verified:** 2026-12-20
 
 # Project structure
 
@@ -165,6 +165,8 @@ worker/
 │   ├── notifications.ts             ← the six digests, shared by the bell and push
 │   ├── rate-limit.ts                ← overRateLimit(), used by every metered route
 │   ├── passkey-challenge.ts         ← stateless HMAC-sealed WebAuthn challenge (current + previous SESSION_SECRET)
+│   ├── recovery-codes.ts            ← code generate/hash/normalise, Malaysian-day key for the global cap (FEAT-082)
+│   ├── enrolment-scope.ts           ← allow-list for recovery-code (enrolment-only) sessions, 403 `enrolment_only`
 │   ├── step-up.ts                   ← requireRecentAuth(5 min) over sessions.step_up_at (FEAT-081)
 │   ├── passkey-ceremony.ts          ← RP id/origin from the request host, challenge cookie, PASSKEY_LIMITER
 │   └── webpush.ts                   ← VAPID signing + push delivery (v3 P4)
@@ -173,6 +175,7 @@ worker/
     ├── auth.ts                      ← signup/login/logout/me/change-password + requireAuth
     ├── auth-sessions.ts             ← /api/auth/sessions list, revoke one, revoke-all (opaque handles)
     ├── passkeys.ts                  ← /api/auth/passkeys list, register (options + verify), remove (own rows only)
+    ├── recovery-codes.ts            ← /api/auth/recovery-codes (status, generate behind step-up) and /redeem (public, per-IP + daily cap)
     ├── step-up.ts                   ← /api/auth/step-up/{options,verify}: passkey (or password if none) refreshes step_up_at
     ├── passkey-login.ts             ← /api/auth/passkey/login/{options,verify}, unauthenticated, per-IP limited
     ├── tasks.ts                     ← /api/tasks (incl. /tasks/:id/nudge, /tasks/nudged-today), /api/task-templates (auth)

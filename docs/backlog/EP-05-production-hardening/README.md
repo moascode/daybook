@@ -48,7 +48,7 @@ design describes the control but gives it no phase.
 | [FEAT-079](FEAT-079-high-risk-push-alerts.md) | Push alerts for high-risk auth events | P2 | FEAT-077, BUG-016 | S | **Shipped** |
 | [FEAT-080](FEAT-080-passkeys.md) | Passkey registration and login, alongside passwords | P3 | FEAT-076–079 | L | **Shipped** |
 | [FEAT-081](FEAT-081-step-up-reauth.md) | Step-up re-authentication for sensitive operations | P3 | FEAT-080 | M | **Shipped** |
-| [FEAT-082](FEAT-082-recovery-codes.md) | Recovery codes and enrolment-only sessions | P4 | FEAT-079, FEAT-080, FEAT-081 | M | **Yes** — schema |
+| [FEAT-082](FEAT-082-recovery-codes.md) | Recovery codes and enrolment-only sessions | P4 | FEAT-079, FEAT-080, FEAT-081 | M | **Shipped** |
 | [FEAT-083](FEAT-083-break-glass-enrolment.md) | Break-glass enrolment workflow | P4 | FEAT-082 | M | **Yes** — schema |
 | [FEAT-084](FEAT-084-capture-token-expiry.md) | Optional expiry on capture tokens | — | — | S | **Shipped** |
 | [FEAT-085](FEAT-085-anthropic-key-encryption.md) | Encrypt the Anthropic key at rest | — | — | S | Yes |

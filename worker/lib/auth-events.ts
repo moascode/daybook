@@ -16,6 +16,9 @@ export type AuthEventType =
   | 'passkey_removed'
   | 'step_up'
   | 'step_up_failed'
+  | 'recovery_codes_generated'
+  | 'recovery_code_used'
+  | 'recovery_cap_hit'
 
 export const RETENTION_MS = 365 * 24 * 60 * 60 * 1000 // 12 months
 

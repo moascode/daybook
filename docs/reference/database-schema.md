@@ -1,4 +1,4 @@
-> **Status:** Live · **Last verified:** 2026-12-19
+> **Status:** Live · **Last verified:** 2026-12-20
 
 # Database schema
 
@@ -172,6 +172,15 @@ challenge's random jti, primary key) and `exp` (epoch ms). A passkey ceremony
 inserts its challenge id before verifying; a conflict means replay and is refused.
 Rows past `exp` are deleted by the 08:10 MYT cron. `passkeys.last_challenge` is
 no longer written (the replay defence moved here); the column stays, unused.
+
+**`recovery_codes` (FEAT-082, worker migration 0041 / server 0040).** `id`, `user_id`
+(cascade), `code_hash` (UNIQUE; SHA-256 of the normalised code, never the code),
+`created_at`, `used_at` (NULL while unspent; set by an atomic compare-and-swap).
+`idx_recovery_codes_user(user_id)`. Regenerating deletes the user's rows and inserts
+ten. **`recovery_attempts`:** `day` (Malaysian `YYYY-MM-DD`, primary key) and `count`,
+the global daily cap on redemption attempts. Sessions made by a code carry
+`auth_method = 'recovery'` and live ten minutes. `auth_events.type` gains
+`recovery_codes_generated`, `recovery_code_used` and `recovery_cap_hit`.
 
 **`capture_tokens.expires_at` (FEAT-084, worker migration 0038 / server 0037).**
 Nullable TEXT, UTC `YYYY-MM-DD HH:MM:SS` (same form as `datetime('now')`). NULL

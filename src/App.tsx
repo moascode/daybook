@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import { router } from './router'
-import { api, ApiError, setStepUpHandler, setUnauthorizedHandler } from '@/lib/api'
+import { api, ApiError, setEnrolmentOnlyHandler, setStepUpHandler, setUnauthorizedHandler } from '@/lib/api'
 import { StepUpModal } from '@/components/auth/StepUpModal'
 import { useStepUpStore } from '@/stores/step-up.store'
 import { useAppStore, type AuthUser } from '@/stores/app.store'
@@ -9,6 +9,7 @@ import { useWalletStore } from '@/stores/wallet.store'
 import { useToastStore } from '@/stores/toast.store'
 import { AccessExpiredBanner } from '@/components/layout/AccessExpiredBanner'
 import { AuthPage } from '@/components/auth/AuthPage'
+import { EnrolmentPage } from '@/components/auth/EnrolmentPage'
 import { applyTheme } from '@/lib/theme'
 
 export default function App() {
@@ -31,6 +32,8 @@ function AppContent() {
   const setResolvedTheme = useAppStore((s) => s.setResolvedTheme)
   const user = useAppStore((s) => s.user)
   const setUser = useAppStore((s) => s.setUser)
+  const enrolmentOnly = useAppStore((s) => s.enrolmentOnly)
+  const setEnrolmentOnly = useAppStore((s) => s.setEnrolmentOnly)
 
   // If the session expires mid-use, any data request 401s — return to login.
   useEffect(() => {
@@ -41,6 +44,12 @@ function AppContent() {
     return () => setUnauthorizedHandler(null)
   }, [setDbReady, setUser])
 
+  // FEAT-082: the server says this sign-in may only add a passkey.
+  useEffect(() => {
+    setEnrolmentOnlyHandler(() => setEnrolmentOnly(true))
+    return () => setEnrolmentOnlyHandler(null)
+  }, [setEnrolmentOnly])
+
   // FEAT-081: a guarded action asks the person to re-confirm, then retries.
   useEffect(() => {
     setStepUpHandler((method) => useStepUpStore.getState().ask(method))
@@ -50,8 +59,11 @@ function AppContent() {
   // Boot: is there a session? Determines whether we show the app or AuthPage.
   useEffect(() => {
     api
-      .get<{ user: AuthUser }>('/auth/me')
-      .then(({ user }) => setUser(user))
+      .get<{ user: AuthUser; enrolmentOnly?: boolean }>('/auth/me')
+      .then(({ user, enrolmentOnly }) => {
+        setEnrolmentOnly(enrolmentOnly === true)
+        setUser(user)
+      })
       .catch((err: unknown) => {
         if (err instanceof ApiError && err.status === 401) {
           setUser(null) // not logged in — AuthPage will render
@@ -62,11 +74,11 @@ function AppContent() {
         }
       })
       .finally(() => setAuthChecked(true))
-  }, [setUser])
+  }, [setUser, setEnrolmentOnly])
 
   // Once authenticated, load the user's saved theme and unblock the app.
   useEffect(() => {
-    if (!user) {
+    if (!user || enrolmentOnly) {
       setDbReady(false)
       return
     }
@@ -149,7 +161,7 @@ function AppContent() {
         console.error('Failed to load settings:', err)
         setError(message)
       })
-  }, [user, setDbReady, setTheme])
+  }, [user, enrolmentOnly, setDbReady, setTheme])
 
   // Apply the theme to the document, mirror it to localStorage for the
   // pre-paint script, and publish the resolved value for chart colours.
@@ -181,7 +193,7 @@ function AppContent() {
     )
   }
 
-  if (!authChecked || (user && !dbReady)) {
+  if (!authChecked || (user && !enrolmentOnly && !dbReady)) {
     return (
       <div className="flex h-screen items-center justify-center bg-surface-sunken">
         <div className="flex flex-col items-center gap-3">
@@ -195,6 +207,8 @@ function AppContent() {
   if (!user) {
     return <AuthPage />
   }
+
+  if (enrolmentOnly) return <EnrolmentPage />
 
   return <RouterProvider router={router} />
 }
