@@ -48,9 +48,9 @@ deletion, file download.
 | [BUG-030](BUG-030-full-ledger-link-broken.md) | Bug | Reports "Full ledger" opens an error page | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |
 | [BUG-031](BUG-031-bell-counts-income-as-bills.md) | Bug | Bell's "bills due soon" counts recurring income and names nothing | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |
 | [BUG-032](BUG-032-capture-rejects-refunds.md) | Bug | Phone capture rejects refunds and negative amounts | Yes |
-| [BUG-033](BUG-033-bulk-bar-offscreen.md) | Bug | Bulk action bar renders off-screen on long lists | Yes |
-| [BUG-034](BUG-034-phone-hides-page-actions.md) | Bug | Phone hides page actions with no replacement | Yes — checked in the code |
-| [BUG-035](BUG-035-phone-layout-overflow.md) | Bug | Budgets rows and Week rhythm overflow on phone | Yes |
+| [BUG-033](BUG-033-bulk-bar-offscreen.md) | Bug | Bulk action bar renders off-screen on long lists | Shipped — [PR #309](https://github.com/moascode/daybook/pull/309) |
+| [BUG-034](BUG-034-phone-hides-page-actions.md) | Bug | Phone hides page actions with no replacement | Shipped — [PR #309](https://github.com/moascode/daybook/pull/309) |
+| [BUG-035](BUG-035-phone-layout-overflow.md) | Bug | Budgets rows and Week rhythm overflow on phone | Shipped — [PR #309](https://github.com/moascode/daybook/pull/309) |
 | [BUG-036](BUG-036-silent-filter-failure.md) | Bug | A failed fetch leaves a stale list with no error | Yes |
 | [BUG-037](BUG-037-partner-share-uncategorised.md) | Bug | A partner's share of shared spending is uncategorised and floods their ledger | Shipped — [PR #308](https://github.com/moascode/daybook/pull/308) |
 | [BUG-038](BUG-038-shared-notifications-and-badges.md) | Bug | Shared badge never clears and the bell is silent on counter-offers and payments | Shipped — [PR #308](https://github.com/moascode/daybook/pull/308) |

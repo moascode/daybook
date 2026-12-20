@@ -366,6 +366,24 @@ td:last-child, th:last-child { padding-right: 0; }
   font-size: var(--t-xs); font-weight: 550; color: rgb(var(--fg-subtle));
 }
 .lhead .num, .lrow .num { text-align: right; }
+/* Budgets. On a phone (BUG-035) the row stacks: category, pace bar, Spent and
+   Left, then status and actions, so nothing is pushed off the card at 320px. */
+.lrow.lrow--budget, .lhead.lhead--budget { grid-template-columns: 200px minmax(0, 1fr) 108px 108px 100px 64px; }
+@media (max-width: 680px) {
+  .lhead.lhead--budget { display: none; }
+  .lrow.lrow--budget {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s3); row-gap: var(--s2);
+    grid-template-areas: "cat cat" "pace pace" "spent left" "status actions";
+  }
+  .lrow--budget > :nth-child(1) { grid-area: cat; }
+  .lrow--budget > :nth-child(2) { grid-area: pace; }
+  .lrow--budget > :nth-child(3) { grid-area: spent; text-align: left; }
+  .lrow--budget > :nth-child(4) { grid-area: left; text-align: left; }
+  .lrow--budget > :nth-child(5) { grid-area: status; text-align: left; }
+  .lrow--budget > :nth-child(6) { grid-area: actions; }
+}
+.budget-cell-label { display: none; }
+@media (max-width: 680px) { .budget-cell-label { display: block; font-size: var(--t-micro); font-weight: 400; color: rgb(var(--fg-subtle)); } }
 @media (max-width: 1080px) {
   .lrow, .lhead { grid-template-columns: 1fr 110px 96px 32px; }
   .lrow .col-hide-md, .lhead .col-hide-md { display: none; }

@@ -35,7 +35,6 @@ const STATUS_TRACK_COLOR: Record<BudgetStatusLevel, string> = {
 }
 
 /** Table grid: Category | Pace | Spent | Left | Status | actions — matches the mock's 5 data columns (budgets.html) plus one trailing slot for the existing Edit/Delete icons, which the read-only mock has no equivalent of. */
-const TABLE_COLUMNS = '200px 1fr 108px 108px 100px 64px'
 
 export function BudgetsPage() {
   const {
@@ -464,7 +463,7 @@ export function BudgetsPage() {
               )}
             </div>
 
-            <div className="lhead" style={{ gridTemplateColumns: TABLE_COLUMNS }}>
+            <div className="lhead lhead--budget">
               <span>Category</span><span>Pace</span><span className="num">Spent</span><span className="num">Left</span><span className="num">Status</span><span />
             </div>
 
@@ -479,7 +478,7 @@ export function BudgetsPage() {
               const { label, chipClass } = BUDGET_STATUS_DISPLAY[status]
 
               return (
-                <div key={budget.id} data-testid="budget-row" className="lrow" style={{ gridTemplateColumns: TABLE_COLUMNS }}>
+                <div key={budget.id} data-testid="budget-row" className="lrow lrow--budget">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s3)', minWidth: 0 }}>
                     <span className="cat-dot" style={{ background: category?.color ?? 'rgb(var(--fg-faint))' }} />
                     <span style={{ minWidth: 0 }}>
@@ -503,8 +502,8 @@ export function BudgetsPage() {
                       <div data-testid="budget-pace-notch" className="budget-mark" style={{ left: `${Math.min(99.5, elapsed * 100)}%` }} />
                     )}
                   </div>
-                  <div className="num money" style={{ fontWeight: 600 }}>{formatMYR(spent)}</div>
-                  <div className="num money">{formatMYR(left)}</div>
+                  <div className="num money" style={{ fontWeight: 600 }}><span className="budget-cell-label">Spent</span>{formatMYR(spent)}</div>
+                  <div className="num money"><span className="budget-cell-label">Left</span>{formatMYR(left)}</div>
                   <div className="num"><span className={cn('chip', chipClass)} data-testid="budget-status-chip">{label}</span></div>
                   {/* opacity:1 override — `.lrow .trow-actions` defaults to hover-reveal
                       (B6, data.css), but a budget limit is edited/deleted far less

@@ -235,9 +235,8 @@ export function AccountsPage() {
           <section className="section" style={{ marginTop: 0 }}>
             <div className="section-head">
               <h2 className="section-title">Your accounts</h2>
-              {/* .section-action, not .page-actions — the latter is hidden below 680px
-                  (replaced by the FAB, which only handles Add), so a toggle placed there
-                  would be completely unreachable on mobile. This spot has no such rule. */}
+              {/* .section-action: the toggle belongs to this list, so it sits with it.
+                  (.page-actions was hidden on phones until BUG-034.) */}
               <button
                 type="button"
                 className="section-action"
