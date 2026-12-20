@@ -463,13 +463,23 @@ export function useWallet() {
     if (filters?.q) qs.set('q', filters.q)
 
     const query = qs.toString()
-    const rows = await api.get<TransactionRow[]>(`/transactions${query ? `?${query}` : ''}`)
+    let rows: TransactionRow[]
+    try {
+      rows = await api.get<TransactionRow[]>(`/transactions${query ? `?${query}` : ''}`)
+    } catch (err) {
+      // BUG-036: the shared list now no longer matches the filters on screen. Say so.
+      if (seq === transactionsRequestSeq) {
+        useWalletStore.getState().setTransactionsError(errorMessage(err, "Couldn't load transactions."))
+      }
+      throw err
+    }
     const transactions = rows.map((row) => mapTransaction(row))
     // Superseded by a later load — return the rows the caller asked for (the
     // Dashboard and Reports pages keep their own copy) but leave the shared
     // list to the newer request. See transactionsRequestSeq above.
     if (seq !== transactionsRequestSeq) return transactions
     useWalletStore.getState().setTransactions(transactions)
+    useWalletStore.getState().setTransactionsError(null)
     return transactions
   }, [])
 
