@@ -33,7 +33,7 @@ deletion, file download.
 
 | ID | Type | Title | Still needed? |
 |---|---|---|---|
-| [BUG-018](BUG-018-own-share-counted-as-claim.md) | Bug | Your own share of a split counts as a claim to review | Yes — verified; the payer is told to review claims that do not exist |
+| [BUG-018](BUG-018-own-share-counted-as-claim.md) | Bug | Your own share of a split counts as a claim to review | Shipped — [PR #308](https://github.com/moascode/daybook/pull/308) |
 | [BUG-019](BUG-019-split-rules-card-is-sample-data.md) | Bug | Shared "Split rules" card shows hardcoded sample data | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |
 | [BUG-020](BUG-020-net-worth-zero-before-account-created.md) | Bug | Net worth history is zero before an account's creation date | Shipped — [PR #307](https://github.com/moascode/daybook/pull/307) |
 | [BUG-021](BUG-021-reports-this-month-and-partial-baseline.md) | Bug | Reports calls last month "this month" and trends from a partial first month | Shipped — [PR #307](https://github.com/moascode/daybook/pull/307) |
@@ -52,8 +52,8 @@ deletion, file download.
 | [BUG-034](BUG-034-phone-hides-page-actions.md) | Bug | Phone hides page actions with no replacement | Yes — checked in the code |
 | [BUG-035](BUG-035-phone-layout-overflow.md) | Bug | Budgets rows and Week rhythm overflow on phone | Yes |
 | [BUG-036](BUG-036-silent-filter-failure.md) | Bug | A failed fetch leaves a stale list with no error | Yes |
-| [BUG-037](BUG-037-partner-share-uncategorised.md) | Bug | A partner's share of shared spending is uncategorised and floods their ledger | Yes — the second user's analytics are meaningless |
-| [BUG-038](BUG-038-shared-notifications-and-badges.md) | Bug | Shared badge never clears and the bell is silent on counter-offers and payments | Yes |
+| [BUG-037](BUG-037-partner-share-uncategorised.md) | Bug | A partner's share of shared spending is uncategorised and floods their ledger | Shipped — [PR #308](https://github.com/moascode/daybook/pull/308) |
+| [BUG-038](BUG-038-shared-notifications-and-badges.md) | Bug | Shared badge never clears and the bell is silent on counter-offers and payments | Shipped — [PR #308](https://github.com/moascode/daybook/pull/308) |
 | [BUG-039](BUG-039-csv-junk-rows-imported.md) | Bug | CSV import pre-ticks failed, invalid-date and total rows | Shipped — [PR #306](https://github.com/moascode/daybook/pull/306) |
 | [BUG-040](BUG-040-rules-skip-manual-entries.md) | Bug | Merchant rules don't apply to hand-entered transactions | Yes |
 | [FEAT-087](FEAT-087-reconcile-balance.md) | Feature | Reconcile an account to its real balance | Yes — the biggest gap; nothing catches drift |

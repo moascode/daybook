@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #308](https://github.com/moascode/daybook/pull/308)) · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
 
 # BUG-018 — Your own share of a split counts as a claim to review
 
@@ -16,4 +16,4 @@
 
 **Impact.** Cosmetic count, but it is a money screen asking for an action that does not exist.
 
-**Still needed?** Yes — verified; the payer is told to review claims that do not exist.
+**Still needed?** No — shipped in [PR #308](https://github.com/moascode/daybook/pull/308). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).

@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #308](https://github.com/moascode/daybook/pull/308)) · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
 
 # BUG-037 — A partner's share of shared spending is uncategorised and floods their ledger
 
@@ -12,4 +12,4 @@
 
 **Impact.** Money figure.
 
-**Still needed?** Yes — the second user's analytics are meaningless.
+**Still needed?** No — shipped in [PR #308](https://github.com/moascode/daybook/pull/308). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).

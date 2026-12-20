@@ -159,7 +159,10 @@ export function SharedBalances({
                 {!settled && !inChain && (
                   pending ? (
                     !iInitiatedPending && (
-                      <SettleIconButton label="Review" emphasis="quiet" onClick={() => onReviewPayment(pending)} />
+                      // BUG-038: confirming money arrived is the one action here worth words, not an icon.
+                      <Button type="button" variant="secondary" size="sm" onClick={() => onReviewPayment(pending)} data-testid="review-payment">
+                        Review payment
+                      </Button>
                     )
                   ) : (
                     <SettleIconButton

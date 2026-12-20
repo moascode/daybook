@@ -238,6 +238,9 @@ export function WalletPage() {
     const expenseAmounts: number[] = []
     for (const t of transactions) {
       const amt = countableAmount(t)
+      // BUG-037: a row that is none of your money (another person's spend on a
+      // shared account, your share RM0) is not a payment or deposit of yours.
+      if (amt <= 0.005) continue
       // BUG-024: a refund nets against spending; it is neither a deposit nor a payment.
       if (t.isRefund) {
         totalExpense -= amt

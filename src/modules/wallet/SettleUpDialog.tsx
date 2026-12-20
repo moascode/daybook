@@ -74,6 +74,10 @@ export function SettleUpDialog({ groupId, balance, currentUserId, accounts, rang
   const [preview, setPreview] = useState<Preview | null>(null)
   const isBulkSelection = !!shareIds && shareIds.length > 0
   const selectionCap = Math.round((totalOutstanding ?? 0) * 100) / 100
+  // BUG-038: what can actually be paid — the selection, else the net once the preview knows it, else the balance.
+  const payCap = isBulkSelection
+    ? selectionCap
+    : Math.round(Math.abs(preview?.net ?? balance?.amount ?? 0) * 100) / 100
 
   useEffect(() => {
     if (balance) {
@@ -124,6 +128,9 @@ export function SettleUpDialog({ groupId, balance, currentUserId, accounts, rang
         dateTo: dateTo || undefined,
       })
       setPreview(res)
+      // BUG-038: the default (the gross balance) can exceed what is payable once netting or a date scope is known.
+      const cap = Math.round(Math.abs(res.net) * 100) / 100
+      setForm((f) => (f.amount !== '' && Number(f.amount) > cap ? { ...f, amount: String(cap) } : f))
     } catch {
       // A preview is an aid, not a gate: if it fails the dialog still settles.
       setPreview(null)
@@ -222,7 +229,7 @@ export function SettleUpDialog({ groupId, balance, currentUserId, accounts, rang
           <Input
             type="number"
             step="0.01"
-            max={isBulkSelection ? selectionCap : undefined}
+            max={payCap}
             value={form.amount}
             onChange={(e) => {
               const raw = e.target.value
@@ -230,15 +237,15 @@ export function SettleUpDialog({ groupId, balance, currentUserId, accounts, rang
               // splits, so there is nothing for an amount above their total to
               // mean (CLAUDE.md §2 rule 10 — a cap enforced only server-side
               // would read as accepted until the submit failed).
-              if (isBulkSelection && raw !== '' && Number(raw) > selectionCap) {
-                setForm((f) => ({ ...f, amount: String(selectionCap) }))
+              if (raw !== '' && Number(raw) > payCap) {
+                setForm((f) => ({ ...f, amount: String(payCap) }))
                 return
               }
               setForm((f) => ({ ...f, amount: raw }))
             }}
           />
           <p className="mt-1 text-xs text-fg-faint">
-            {isBulkSelection ? `Capped at ${formatMYR(selectionCap)}, the selected total.` : 'Pay less than the full amount to settle part of it.'}
+            {isBulkSelection ? `Capped at ${formatMYR(selectionCap)}, the selected total.` : `Up to ${formatMYR(payCap)}. Pay less to settle part of it.`}
           </p>
         </div>
 
