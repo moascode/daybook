@@ -56,6 +56,7 @@ export interface TransactionRow {
   effective_amount?: number
   is_balance_only?: number
   is_non_cash?: number
+  is_refund?: number
 }
 
 interface CategoryRow {
@@ -123,6 +124,7 @@ export function mapTransaction(row: TransactionRow): Transaction {
     effectiveAmount: row.effective_amount ?? row.amount,
     isBalanceOnly: !!row.is_balance_only,
     isNonCash: !!row.is_non_cash,
+    isRefund: !!row.is_refund,
   }
 }
 
@@ -141,6 +143,22 @@ export function mapTransaction(row: TransactionRow): Transaction {
  */
 export function countableAmount(t: Transaction): number {
   return t.isBalanceOnly ? 0 : t.effectiveAmount
+}
+
+/** BUG-024: what a row adds to income. A refund never counts as income. */
+export function incomeAmount(t: Transaction): number {
+  return t.type === 'income' && !t.isRefund ? countableAmount(t) : 0
+}
+
+/** BUG-024: what a row adds to spending. A refund subtracts from it. */
+export function spendAmount(t: Transaction): number {
+  if (t.type === 'expense') return countableAmount(t)
+  return t.isRefund ? -countableAmount(t) : 0
+}
+
+/** True when an income row is filed under an expense category: a refund (BUG-024). */
+export function isRefundOf(t: Pick<Transaction, 'type' | 'categoryId'>, categories: Category[]): boolean {
+  return t.type === 'income' && categories.some((c) => c.id === t.categoryId && c.type === 'expense')
 }
 
 function mapCategory(row: CategoryRow): Category {
@@ -387,7 +405,7 @@ export function useWallet() {
     const s = useWalletStore.getState()
     s.setCategories(s.categories.filter((c) => c.id !== id))
     // ON DELETE SET NULL on transactions.category_id — mirror in store
-    s.setTransactions(s.transactions.map((t) => t.categoryId === id ? { ...t, categoryId: null } : t))
+    s.setTransactions(s.transactions.map((t) => t.categoryId === id ? { ...t, categoryId: null, isRefund: false } : t))
     // ON DELETE CASCADE on budgets.category_id — remove from store
     s.setBudgets(s.budgets.filter((b) => b.categoryId !== id))
   }, [])
@@ -483,6 +501,8 @@ export function useWallet() {
       tag: JSON.stringify(data.tags ?? []),
     })
     const transaction = mapTransaction(row)
+    // A write echo has no is_refund column; derive it as the list route does.
+    transaction.isRefund = isRefundOf(transaction, useWalletStore.getState().categories)
     useWalletStore.getState().addTransaction(transaction)
     if (ruleSplit) await applyRuleSplit(transaction.id, transaction.amount, transaction.merchant, ruleSplit)
     return transaction
@@ -496,6 +516,7 @@ export function useWallet() {
     }
     const row = await api.patch<TransactionRow>(`/transactions/${id}`, payload)
     const updated = mapTransaction(row)
+    updated.isRefund = isRefundOf(updated, useWalletStore.getState().categories)
     useWalletStore.getState().updateTransaction(id, updated)
     if (ruleSplit) await applyRuleSplit(id, updated.amount, updated.merchant, ruleSplit)
   }, [])
@@ -554,7 +575,8 @@ export function useWallet() {
     }))
     const rows = await api.post<TransactionRow[]>('/transactions/import', batch ? { rows: payload, batch } : payload)
 
-    const mapped = rows.map(mapTransaction)
+    const { categories } = useWalletStore.getState()
+    const mapped = rows.map((row) => { const t = mapTransaction(row); t.isRefund = isRefundOf(t, categories); return t })
     for (const t of mapped) {
       useWalletStore.getState().addTransaction(t)
     }
@@ -768,9 +790,9 @@ export function useWallet() {
       // §3: countableAmount, not t.amount — it nets off what others have settled
       // and drops the creditor's incoming leg. t.amount remains the ledger truth
       // and is what balances are built from.
-      const amt = countableAmount(t)
-      if (t.type === 'income') totalIncome += amt
-      else if (t.type === 'expense') totalExpense += amt
+      // BUG-024: a refund lowers spending rather than counting as income.
+      totalIncome += incomeAmount(t)
+      totalExpense += spendAmount(t)
       // transfers excluded from totals
     }
 

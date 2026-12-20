@@ -10,7 +10,7 @@ import { PageComposer } from '@/modules/wallet/composer/PageComposer'
 import { BalanceSummary } from '@/modules/wallet/accounts/BalanceSummary'
 import { NetWorthHistoryChart } from '@/modules/wallet/accounts/NetWorthHistoryChart'
 import {
-  computeComposition, computeMonthlyNetWorth, accountBalanceAsOf, accountMonthChange, accountLastActivityDate,
+  computeComposition, computeMonthlyNetWorth, accountBalanceAsOf, accountStartDate, accountMonthChange, accountLastActivityDate,
   sparklinePath,
 } from '@/modules/wallet/accounts/insights'
 import { monthBounds, monthKey, shiftMonth } from '@/modules/wallet/dashboard/insights'
@@ -88,7 +88,7 @@ export function AccountsPage() {
     if (netWorth === null || ownAccounts.length === 0) return null
     const currentMonth = monthKey(todayISO())
     const prevMonth = shiftMonth(currentMonth, -1)
-    const allExistedLastMonth = ownAccounts.every((a) => monthKey(a.createdAt) <= prevMonth)
+    const allExistedLastMonth = ownAccounts.every((a) => monthKey(accountStartDate(a, allTxns)) <= prevMonth)
     if (!allExistedLastMonth) return null
     const endOfLastMonth = monthBounds(prevMonth).to
     const priorNetWorth = ownAccounts.reduce((sum, a) => sum + accountBalanceAsOf(a, allTxns, endOfLastMonth), 0)

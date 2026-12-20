@@ -238,7 +238,10 @@ export function WalletPage() {
     const expenseAmounts: number[] = []
     for (const t of transactions) {
       const amt = countableAmount(t)
-      if (t.type === 'income') {
+      // BUG-024: a refund nets against spending; it is neither a deposit nor a payment.
+      if (t.isRefund) {
+        totalExpense -= amt
+      } else if (t.type === 'income') {
         totalIncome += amt
         depositsCount += 1
       } else if (t.type === 'expense') {

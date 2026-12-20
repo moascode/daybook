@@ -114,3 +114,92 @@ and how to undo it.
 - The header-row search replaced Papa's header mode, which had reported ragged rows. The same row-length warnings
   are now added back into the "N parsing warning(s)" count.
 - Toggling "First row is a header" keeps the card-statement checkbox.
+
+### CI · main run for batch 2 (b7bac82)
+- Green on the first run.
+
+## Batch 3: money figures
+
+### BUG-023 · Goals: set-aside amounts or a priority split ⚠️ owner call made for you
+- **Options:** (a) a set-aside amount per goal (new `goals.saved_amount` column and an additive migration,
+  plus UI to move money in and out of a goal); (b) split each account's balance across its goals in priority
+  order, with no schema change.
+- **Chose (b).** Goals on one account share its balance. Earliest target date goes first, undated goals last,
+  oldest first on a tie. Each goal takes up to its target before the next. Two goals can no longer count the
+  same ringgit, and the goal form now says so ("Goals on the same account share its balance, earliest target
+  date first").
+- **Why:** it fixes the double count, the part that is a bug, with no migration and no new UI. (a) is really
+  a feature, the pots and sinking funds that FEAT-102 already describes. Building half of it here would
+  pre-empt that design. The brief said a migration only if a fix truly needs one, and this one doesn't.
+- **What (b) does not fix:** one goal on a savings account that already holds its target still shows
+  100% funded at once. The money is genuinely there. Only set-aside amounts (FEAT-102) can say "this money
+  is meant for that goal". Funding rate and ETA still use the whole account's inflow for each goal on it.
+- **Undo:** revert `goalSaved` in `src/modules/wallet/goals/projection.ts` to `min(max(balance,0), target)`.
+
+### BUG-024 · What a refund is
+- **Options:** (a) income filed under an expense category is a refund (the item's suggestion, no schema);
+  (b) a new transaction type or flag column (schema); (c) a negative expense (the server rejects
+  amounts of 0 or less, and every balance sum would change).
+- **Chose (a).** A refund still adds to the account balance like any income. In every income, spending,
+  savings-rate, budget and category figure it now subtracts from its category's spending and never
+  counts as income. The server's list query emits `is_refund`, and the client derives it after a
+  create or edit. Budget spending SQL and the budget-threshold push net refunds too.
+- **UI:** an income row's category list now includes the expense categories, labelled "Refund · Shopping".
+  In the composer, "refund 300 shopee" looks up Shopee's usual expense category (from your own history or the
+  built-in map; no AI) and files it there. When there isn't one, a toast says it will count as income and
+  points to Edit.
+- **Noticeable:** any existing income row a user had already filed under an expense category now counts as
+  a refund. That is almost certainly what it was.
+- **Not changed:** the evening "spent today" push, trips totals, recurring income actuals, and the import
+  batch page's money in/out. Those either sum raw ledger amounts or are not budget or income figures.
+- **Undo:** revert `incomeAmount`/`spendAmount` to the type-only checks, and drop `SPEND_ROWS_SQL`/`SPEND_SIGN_SQL`.
+
+### BUG-025 · Which spending counts as a lump bill
+- **Options:** (a) match this month's transactions to recurring rules by merchant; (b) use the recurring rules
+  alone: each active monthly expense rule with a category is one lump in that category this month.
+- **Chose (b).** The Budgets page loads no transactions, only per-category totals from the server. A rule's
+  occurrence this month is read from `nextDueDate`: due later this month means upcoming; already moved
+  to next month (and its day has passed) means paid this month. A rule overdue from an earlier month counts
+  as upcoming. Weekly rules stay
+  everyday spending, since they spread across the month anyway.
+- **Projection** = bills paid + bills still to come + everyday spending ÷ share of month gone, where everyday is
+  spent minus bills paid, floored at 0. **Pace** for a row with bills compares only the everyday part against
+  (limit − bills). A row over its limit is still "Over pace". "You should be at" and "N points ahead of pace" use
+  bills paid + (budget − bills) × share of month gone.
+- **Limit:** a bill paid without a recurring rule is still extended across the month, as before. A rule whose
+  charge hasn't arrived yet is counted as paid on its due day.
+- **Undo:** revert `monthBills`/`projectedSpend`/`billAwareStatus` usage in `BudgetsPage.tsx`.
+
+### BUG-021 · What counts as a partial first month
+- **Chose:** the first month is partial when the earliest transaction is after the 7th. A week of slack keeps
+  a month whose first entry simply came a few days in. A partial month is dropped only from the
+  trend percentages and the "gap closes in…" sentence. Totals, the cash-flow table and the window still show it.
+- Labels: the savings-rate chip, the What changed subtitle and the Category trends column now name the month,
+  for example "November", instead of "this month".
+- **Undo:** set the threshold in `startsPartWay` (`src/modules/wallet/reports/insights.ts`) back, or revert it.
+
+### BUG-020 · Where an account's history starts
+- The earlier of the record's creation date and its first transaction, as the item suggested. It is used by the
+  net-worth chart, Reports' net worth change, each account's month change, and the Accounts page change chip.
+  Spec 104 asserted the old "+RM0 by design" figure; it now expects the real +RM18,950.
+
+### Batch 3 review fixes (Opus review)
+- **BUG-025 paid-bill guard dropped.** The first draft skipped a rule created after its due day. But the
+  common way to make a rule is "make recurring" on the rent you just paid, which is exactly that case, so the
+  bug came back. A rule set up in advance for next month whose day has already passed this month is now read
+  as paid. That's the smaller error.
+- **BUG-023 chart matches the band.** The goals trajectory chart now splits each month's balance with the
+  same priority rule, and the total funding rate counts a shared account's inflow once.
+  **Not done:** each goal's own ETA still uses the whole account's inflow rate. Splitting inflow by priority
+  is a new rule nobody asked for; noted here.
+- **BUG-024 edges.**
+  - An imported row filed as a refund is flagged on import, not only after a reload.
+  - Budget spent is floored at 0, so a refund-only month doesn't show negative.
+  - Dashboard category, merchant, day and weekday figures drop or clamp refund-only negatives; a refund
+    isn't counted as a merchant visit.
+  - The recurring page's income baseline excludes refunds.
+  - **Left as is:** the evening "you spent today" push and the Trips spend total still count gross expenses.
+    Both are spend summaries, not comparisons, and changing them is out of this item's scope.
+- **Spec 88 fixture changed.** Its "income is excluded" test filed a RM5,000 salary under an expense category.
+  Under BUG-024 that is a refund, so the test now files it under Salary, as a real salary would be.
+- **Composer:** a second submit is blocked while the refund category lookup is in flight.

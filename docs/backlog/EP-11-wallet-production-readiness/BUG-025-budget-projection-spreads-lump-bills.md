@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #307](https://github.com/moascode/daybook/pull/307)) · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
 
 # BUG-025 — Budget projection spreads one-off bills over the whole month
 
@@ -15,4 +15,4 @@
 
 **Impact.** Money figure: a wrong forecast, and alarms that never clear.
 
-**Still needed?** Yes — for anyone whose rent goes through a budgeted category, the forecast is off by most of the rent.
+**Still needed?** No — shipped in [PR #307](https://github.com/moascode/daybook/pull/307). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).

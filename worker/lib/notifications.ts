@@ -1,5 +1,5 @@
 import { todayStr, businessDatePlus, businessMinuteStr } from '../lib.ts'
-import { EFFECTIVE_AMOUNT_SQL } from './sharing.ts'
+import { EFFECTIVE_AMOUNT_SQL, SPEND_ROWS_SQL, SPEND_SIGN_SQL } from './sharing.ts'
 
 // What Daybook is willing to interrupt you about (v3 P4).
 //
@@ -208,10 +208,10 @@ async function budgetThreshold(db: D1Database, userId: string): Promise<Notifica
     .prepare(
       `SELECT c.name AS name, b.limit_amount AS lim,
               COALESCE((
-                SELECT SUM(${EFFECTIVE_AMOUNT_SQL('t')})
+                SELECT MAX(0, SUM((${EFFECTIVE_AMOUNT_SQL('t')}) * ${SPEND_SIGN_SQL('t')}))
                   FROM transactions t
                  WHERE t.user_id = ? AND t.category_id = b.category_id
-                   AND t.type = 'expense' AND t.date >= ?
+                   AND ${SPEND_ROWS_SQL('t')} AND t.date >= ?
               ), 0) AS spent
          FROM budgets b
          JOIN categories c ON c.id = b.category_id

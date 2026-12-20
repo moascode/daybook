@@ -4,7 +4,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { Trash2, ArrowRightLeft, CircleDashed, Pencil, Scissors, Users, MoreHorizontal } from 'lucide-react'
 import { cn, formatMYR } from '@/lib/utils'
 import { CategoryIcon, categoryTint, resolveCategoryIconKey } from '@/lib/categoryIcon'
-import { countableAmount } from '@/hooks/useWallet'
+import { incomeAmount, spendAmount } from '@/hooks/useWallet'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import type { Transaction, Account, Category, DailyGroup } from '@/types/wallet.types'
@@ -67,9 +67,8 @@ function groupByDay(transactions: Transaction[], sortDir: 'newest' | 'oldest' = 
     for (const t of txns) {
       // §3: day totals use the viewer's countable amount, matching the summary
       // row above the list. The per-row figure still shows the ledger amount.
-      const amt = countableAmount(t)
-      if (t.type === 'income') totalIncome += amt
-      else if (t.type === 'expense') totalExpense += amt
+      totalIncome += incomeAmount(t)
+      totalExpense += spendAmount(t)
       // transfers excluded
     }
     groups.push({ date, transactions: txns, totalIncome, totalExpense })

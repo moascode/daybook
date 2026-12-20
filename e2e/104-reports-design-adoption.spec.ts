@@ -171,13 +171,10 @@ test.describe('104 — Reports: exact mock parity (stats, charts, what changed, 
     const rate = ((20_000 - 1_050) / 20_000 * 100).toFixed(1)
     await expect(page.getByTestId('stat-savings-rate').locator('.stat-value')).toContainText(`${rate}%`)
 
-    // Net worth change reads `accountBalanceAsOf`, which is honestly 0 for any
-    // date before the account was created — and this account was created
-    // today, after the whole back-dated window. So the figure is +RM0 here, by
-    // design (the same reconstruction the Accounts net-worth chart uses), and
-    // the spec only pins that the card renders a signed figure and its
-    // "{start} → {end}" sub-line rather than a number the fixture can't reach.
-    await expect(page.getByTestId('stat-net-worth').locator('.stat-value')).toContainText(money(0))
+    // BUG-020: the account was created today, but its history starts at the
+    // first back-dated transaction, so the window's net worth change is the
+    // real kept amount (20,000 in − 1,050 out), not +RM0.
+    await expect(page.getByTestId('stat-net-worth').locator('.stat-value')).toContainText(money(18_950))
     await expect(page.getByTestId('stat-net-worth').locator('.stat-foot')).toContainText('→')
   })
 

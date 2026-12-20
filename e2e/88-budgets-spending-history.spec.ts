@@ -87,13 +87,18 @@ test.describe('88 — Budgets spending history', () => {
   test('income and balance-only transactions are excluded, only expenses count', async ({ browser }) => {
     const s = await setup(browser, 'hist_filter')
     const month = monthKeyOffset(0)
+    // Income in an INCOME category. (Income filed under an expense category is a
+    // refund since BUG-024, and nets against that category — see spec 132.)
+    const cats = (await (await s.page.request.get(`${API}/categories`)).json()) as { id: string; name: string }[]
+    const salary = cats.find((c) => c.name === 'Salary')!.id
     await s.page.request.post(`${API}/transactions`, {
-      data: { accountId: s.account.id, categoryId: s.category.id, date: `${month}-03`, merchant: 'Pay', amount: 5000, type: 'income', tag: '[]' },
+      data: { accountId: s.account.id, categoryId: salary, date: `${month}-03`, merchant: 'Pay', amount: 5000, type: 'income', tag: '[]' },
     })
     await spendIn(s.page, s.account.id, s.category.id, month, 30)
 
-    const rows = await (await s.page.request.get(`${API}/budgets/spending-history?months=1`)).json()
-    expect(rows.find((r: { month: string }) => r.month === month)?.spent).toBe(30)
+    const rows = await (await s.page.request.get(`${API}/budgets/spending-history?months=1`)).json() as { month: string; categoryId: string; spent: number }[]
+    expect(rows.find((r) => r.month === month && r.categoryId === s.category.id)?.spent).toBe(30)
+    expect(rows.find((r) => r.categoryId === salary)).toBeUndefined()
 
     await s.ctx.close()
   })

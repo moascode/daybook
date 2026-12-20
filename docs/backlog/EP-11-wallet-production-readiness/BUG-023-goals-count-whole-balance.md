@@ -1,4 +1,4 @@
-> **Status:** Needs decision · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #307](https://github.com/moascode/daybook/pull/307)) · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
 
 # BUG-023 — Goals treat the whole account balance as saved
 
@@ -16,4 +16,4 @@
 
 **Impact.** Money figure.
 
-**Still needed?** Yes — needs an owner call: per-goal amounts require a schema change.
+**Still needed?** No — shipped in [PR #307](https://github.com/moascode/daybook/pull/307). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).

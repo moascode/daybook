@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #307](https://github.com/moascode/daybook/pull/307)) · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
 
 # BUG-021 — Reports calls last month "this month" and trends from a partial first month
 
@@ -15,4 +15,4 @@
 
 **Impact.** Money figure (misleading trend).
 
-**Still needed?** Yes — both sentences are wrong on screen.
+**Still needed?** No — shipped in [PR #307](https://github.com/moascode/daybook/pull/307). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).

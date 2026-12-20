@@ -3,7 +3,7 @@ import { Plus, PlusCircle, Target } from 'lucide-react'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ConfirmDeleteModal } from '@/components/ui/ConfirmDeleteModal'
 import { Button } from '@/components/ui/Button'
-import { useWallet, countableAmount, mapTransaction, type TransactionRow } from '@/hooks/useWallet'
+import { useWallet, incomeAmount, spendAmount, mapTransaction, type TransactionRow } from '@/hooks/useWallet'
 import { api } from '@/lib/api'
 import { useCrudModal } from '@/hooks/useCrudModal'
 import { useToastStore } from '@/stores/toast.store'
@@ -90,9 +90,8 @@ export function GoalsPage() {
         for (const row of rows) {
           const t = mapTransaction(row)
           if (!ownAccountIds.has(t.accountId)) continue
-          const amt = countableAmount(t)
-          if (t.type === 'income') income += amt
-          else if (t.type === 'expense') expense += amt
+          income += incomeAmount(t)
+          expense += spendAmount(t)
         }
         setMonthIncome(income)
         setMonthExpense(expense)
@@ -178,7 +177,7 @@ export function GoalsPage() {
   const effFlows = useMemo(() => flows ?? [], [flows])
 
   const computed: GoalComputed[] = useMemo(() => goals.map((goal) => {
-    const saved = goalSaved(goal, balances)
+    const saved = goalSaved(goal, goals, balances)
     const rate = flowsReady ? fundingRate(effFlows, goal.accountId, today) : 0
     const status: GoalStatus | 'unknown' = flowsReady ? goalStatus(goal, saved, rate, effFlows, today) : 'unknown'
     return { goal, saved, rate, status }
@@ -186,7 +185,10 @@ export function GoalsPage() {
 
   const totalTarget = computed.reduce((sum, c) => sum + c.goal.targetAmount, 0)
   const totalSaved = computed.reduce((sum, c) => sum + c.saved, 0)
-  const totalRate = flowsReady ? computed.reduce((sum, c) => sum + c.rate, 0) : 0
+  // One account's inflow counts once, however many goals share it.
+  const totalRate = flowsReady
+    ? [...new Set(goals.map((g) => g.accountId))].reduce((sum, id) => sum + fundingRate(effFlows, id, today), 0)
+    : 0
   // Deduped by accountId for the dollar figure — two goals sharing one
   // linked account must not double-count that account's inflow — but `k` in
   // "across {k} goals" below counts GOALS (every goal whose account got a
