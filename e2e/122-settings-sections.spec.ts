@@ -20,6 +20,7 @@ import { newAppPage, signUpOnPage, waitForApp } from './helpers'
 // own "Notifications" card heading), so the level disambiguates.
 const ENABLED_SECTIONS: { path: string; label: string; level: 1 | 2 }[] = [
   { path: '/settings/profile', label: 'Profile & security', level: 1 },
+  { path: '/settings/security', label: 'Security', level: 1 },
   { path: '/settings/appearance', label: 'Appearance', level: 1 },
   { path: '/settings/notifications', label: 'Notifications', level: 1 },
   { path: '/settings/devices', label: 'Connected devices', level: 1 },

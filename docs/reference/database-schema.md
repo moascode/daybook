@@ -1,4 +1,4 @@
-> **Status:** Live · **Last verified:** 2026-11-09
+> **Status:** Live · **Last verified:** 2026-12-20
 
 # Database schema
 
@@ -132,10 +132,60 @@ CREATE TABLE users (
   created_at    TEXT DEFAULT (datetime('now'))
 );
 
-CREATE TABLE sessions (                        -- express-session store
+CREATE TABLE sessions (                        -- express-session store (legacy shape)
   sid TEXT PRIMARY KEY, sess TEXT NOT NULL, expire INTEGER NOT NULL
 );
 ```
+
+**Sessions v2 (FEAT-076, worker migration 0036 / server 0035).** `sid` now holds
+`SHA-256(session id)` as hex, never the id. Columns added (all nullable,
+epoch milliseconds where numeric): `user_id`, `created_at`, `last_seen_at`
+(written at most hourly), `idle_expires_at` (7 days, slides with the hourly
+touch), `absolute_expires_at` (30 days from login, never slides), `auth_method`
+(`password` today; `passkey` | `recovery` | `enrolment` reserved), `credential_id`,
+`step_up_at`, `device` (coarse "Browser on OS"), `country` (`request.cf`), plus
+index `idx_sessions_user(user_id)`. The legacy `sess` (`'{}'`) and `expire`
+(= absolute expiry) stay because they are NOT NULL and cannot be dropped
+additively; nothing reads them. The migration deletes existing rows (they hold
+raw ids), signing both users out once.
+
+**`auth_events` (FEAT-077, worker migration 0037 / server 0036).** Audit log:
+`id` INTEGER PK AUTOINCREMENT, `user_id` (FK users, cascade), `type`
+(`login` | `capture_token_minted` today), `device` (coarse "Browser on OS"),
+`country` (`request.cf`), `created_at` (epoch ms), indexes
+`idx_auth_events_user(user_id, created_at)` and `idx_auth_events_created`.
+Never holds an IP, user-agent, session id, password or token. Rows older than
+365 days are deleted by the 08:10 MYT cron.
+
+**`passkeys` (FEAT-080, worker migration 0039 / server 0038).** One row per WebAuthn
+credential: `id` (credential id, base64url, primary key), `user_id` (cascade),
+`public_key` (COSE, base64url), `counter`, `device_type` (`singleDevice` |
+`multiDevice`, i.e. synced), `backed_up`, `transports` (JSON), `name`,
+`created_at`, `last_used_at` (epoch ms) and `last_challenge`, the challenge the
+last login consumed (login challenges are stateless cookies, so this is what makes
+a replay fail). `idx_passkeys_user(user_id)`. Sessions started from one carry
+`auth_method = 'passkey'` and the credential id in `sessions.credential_id`.
+`auth_events.type` gains `passkey_added` and `passkey_removed`.
+
+**`consumed_challenges` (FEAT-080, worker migration 0040 / server 0039).** `id` (the
+challenge's random jti, primary key) and `exp` (epoch ms). A passkey ceremony
+inserts its challenge id before verifying; a conflict means replay and is refused.
+Rows past `exp` are deleted by the 08:10 MYT cron. `passkeys.last_challenge` is
+no longer written (the replay defence moved here); the column stays, unused.
+
+**`recovery_codes` (FEAT-082, worker migration 0041 / server 0040).** `id`, `user_id`
+(cascade), `code_hash` (UNIQUE; SHA-256 of the normalised code, never the code),
+`created_at`, `used_at` (NULL while unspent; set by an atomic compare-and-swap).
+`idx_recovery_codes_user(user_id)`. Regenerating deletes the user's rows and inserts
+ten. **`recovery_attempts`:** `day` (Malaysian `YYYY-MM-DD`, primary key) and `count`,
+the global daily cap on redemption attempts. Sessions made by a code carry
+`auth_method = 'recovery'` and live ten minutes. `auth_events.type` gains
+`recovery_codes_generated`, `recovery_code_used` and `recovery_cap_hit`.
+
+**`capture_tokens.expires_at` (FEAT-084, worker migration 0038 / server 0037).**
+Nullable TEXT, UTC `YYYY-MM-DD HH:MM:SS` (same form as `datetime('now')`). NULL
+means the token never expires. A token whose `expires_at` is not after now is
+refused by `/api/capture/*` with 401 and an "expired" message.
 
 - Every data table gains `user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE`
   (tasks, accounts, categories, transactions, budgets, recurring_transactions,

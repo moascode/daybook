@@ -1,9 +1,11 @@
 import { Hono } from 'hono'
-import type { MiddlewareHandler } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
 import type { AppEnv } from '../types.ts'
 import { hashPassword, needsRehash, verifyPassword } from '../crypto.ts'
-import { createSession, destroySession, readSession } from '../session.ts'
+import { createSession, currentAuthMethod, destroySession, readSession } from '../session.ts'
 import { seedUserDefaults } from '../seed.ts'
+import { recordAuthEvent } from '../lib/auth-events.ts'
+import { requireRecentAuth } from '../lib/step-up.ts'
 
 export const auth = new Hono<AppEnv>()
 
@@ -36,6 +38,27 @@ interface UserRow {
 
 // Usernames are case-insensitive — store and compare lowercase.
 const normalizeUsername = (raw: unknown): string => String(raw ?? '').trim().toLowerCase()
+
+/**
+ * Per-IP login limit (BUG-001). Signup is closed in production (403 before any work) and the e2e suite signs up hundreds of users from one IP, so it is deliberately not metered. Cloudflare sets
+ * CF-Connecting-IP and overwrites any client-supplied value at the edge, so it
+ * cannot be spoofed in production. Checked before any body parse or hashing so
+ * a flood stays cheap. Counts every attempt, not only failures: the binding
+ * cannot see outcomes, and 10 a minute is far above a human's login rate.
+ */
+async function loginLimited(c: Context<AppEnv>): Promise<Response | null> {
+  const ip = c.req.header('cf-connecting-ip') ?? 'unknown'
+  let success = true
+  try {
+    ;({ success } = await c.env.LOGIN_LIMITER.limit({ key: `auth:${ip}` }))
+  } catch (err) {
+    // Fail open: a broken limiter must not lock everyone out of a live app.
+    console.error('LOGIN_LIMITER unavailable, allowing login', err)
+  }
+  if (success) return null
+  c.header('Retry-After', '60')
+  return c.json({ error: 'too many attempts, try again in a minute' }, 429)
+}
 
 /** Signup is closed unless explicitly enabled (blocker 4.2). */
 const signupAllowed = (env: AppEnv['Bindings']): boolean => env.DAYBOOK_ALLOW_SIGNUP === 'true'
@@ -83,11 +106,14 @@ auth.post('/auth/signup', async (c) => {
 
   await seedUserDefaults(c.env.DB, row.id)
   await createSession(c, row.id)
+  await recordAuthEvent(c, row.id, 'login')
   return c.json({ user: row }, 201)
 })
 
 // POST /api/auth/login — verify credentials, start a session.
 auth.post('/auth/login', async (c) => {
+  const limited = await loginLimited(c)
+  if (limited) return limited
   const body = await c.req.json().catch(() => ({}) as Record<string, unknown>)
   const username = normalizeUsername(body?.username)
   const password = String(body?.password ?? '')
@@ -115,6 +141,7 @@ auth.post('/auth/login', async (c) => {
   }
 
   await createSession(c, user.id)
+  await recordAuthEvent(c, user.id, 'login')
   return c.json({ user: { id: user.id, username: user.username } })
 })
 
@@ -135,7 +162,21 @@ auth.get('/auth/me', async (c) => {
   // Session outlived its user (deleted account) — treat as unauthenticated.
   if (!user) return c.json({ error: 'not authenticated' }, 401)
 
-  return c.json({ user })
+  // FEAT-082: a session made by a recovery code can only enrol a passkey.
+  return c.json({ user, enrolmentOnly: (await currentAuthMethod(c)) === 'recovery' })
+})
+
+// GET /api/auth/events — the caller's own audit trail, newest first. Scoped by
+// the session's user id; there is no way to name another user.
+auth.get('/auth/events', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const { results } = await c.env.DB.prepare(
+    'SELECT id, type, device, country, created_at FROM auth_events WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 200',
+  )
+    .bind(userId)
+    .all()
+  return c.json(results)
 })
 
 // POST /api/auth/change-password — authenticated password change.
@@ -144,7 +185,7 @@ auth.get('/auth/me', async (c) => {
 // session: a session cookie proves "this browser was logged in at some point",
 // not "the person at the keyboard knows the password". Without the re-check, an
 // unattended machine or a stolen cookie is enough to lock the real owner out.
-auth.post('/auth/change-password', async (c) => {
+auth.post('/auth/change-password', requireRecentAuth, async (c) => {
   const userId = await readSession(c)
   if (!userId) return c.json({ error: 'not authenticated' }, 401)
 
@@ -177,7 +218,6 @@ auth.post('/auth/change-password', async (c) => {
   // point of changing it after a suspected compromise — otherwise the attacker's
   // existing cookie keeps working and the change accomplishes nothing.
   //
-  // Sessions are stored as JSON, so they are matched on the extracted userId.
   // The caller's own session goes too; createSession() below immediately issues
   // a fresh one, so they stay logged in on this device only.
   await c.env.DB.batch([
@@ -185,7 +225,7 @@ auth.post('/auth/change-password', async (c) => {
       .prepare("UPDATE users SET password_hash = ? WHERE id = ?")
       .bind(hash, userId),
     c.env.DB
-      .prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ?")
+      .prepare("DELETE FROM sessions WHERE user_id = ?")
       .bind(userId),
   ])
 

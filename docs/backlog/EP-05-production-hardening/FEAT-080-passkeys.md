@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Phase:** P3 · **Size:** L
+> **Status:** Archived (shipped) · **Filed:** 2026-11-29 · **Last verified:** 2026-12-20 · **Epic:** [EP-05](README.md) · **Phase:** P3 · **Size:** L
 
 # FEAT-080 — Passkey registration and login, alongside passwords
 
@@ -36,3 +36,29 @@ Using Chromium's CDP virtual authenticator:
 **Out of scope.** Step-up (FEAT-081); removing passwords (FEAT-086).
 
 **Still needed?** **Yes.**
+
+**Shipped 2026-12-20.** Migration `worker/migrations/0039_passkeys.sql` (mirrored
+`server/migrations/0038_passkeys.sql`): a `passkeys` table, signed off by the
+owner 2026-12-19, with `@simplewebauthn/server` 14.2.1 and `/browser` 14.2.0.
+Routes: `worker/routes/passkeys.ts` (own list, register, remove) and
+`worker/routes/passkey-login.ts` (usernameless login). Decisions:
+
+- **RP ID and origin come from the request host**, so one build serves
+  `daybook.moascode.workers.dev` and `localhost`. Only that exact origin verifies.
+- **Single use without D1 writes on the options routes.** The challenge cookie
+  (`__Host-daybook_pk`, HMAC-sealed, 5 minutes, cleared on every verify attempt)
+  carries no state. Replay of a consumed assertion is refused by a compare-and-swap
+  on the single-use `consumed_challenges` id and the counter, written only after verification.
+  `SESSION_SECRET_PREVIOUS` (optional) is the previous-key slot.
+- **Rate limit:** new `PASSKEY_LIMITER` binding, 10 a minute per IP, each of
+  options and verify keyed separately (README design question 8).
+- **Login button reads "Use a passkey"**, not "Sign in with passkey": the specs
+  find the submit button by the substring `Sign in`.
+- Removing the last passkey is refused only when the user has no password; today
+  every user has one. Removing a passkey does not end sessions it opened (shortcut).
+- Passkey login writes a `login` event; add and remove write `passkey_added` and
+  `passkey_removed`; adding also fires the FEAT-079 alert. CSP and
+  Permissions-Policy already allow the flow (`script-src 'self'`; the client is bundled).
+
+Spec `e2e/143-passkeys.spec.ts` (virtual authenticator). Key rotation is covered
+there and in `worker/lib/passkey-challenge.test.ts`.

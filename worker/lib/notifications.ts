@@ -380,6 +380,31 @@ async function todaySpend(db: D1Database, userId: string): Promise<Notification 
 }
 
 /**
+ * FEAT-079: a high-risk auth event in the last 24h (capture token minted).
+ * Read from auth_events, so the bell and the payload-less push agree. Device
+ * label and country only, the same coarse fields the audit log keeps.
+ */
+async function securityAlert(db: D1Database, userId: string): Promise<Notification | null> {
+  const row = await db
+    .prepare(
+      `SELECT device, country FROM auth_events
+        WHERE user_id = ? AND type = 'capture_token_minted' AND created_at > ?
+        ORDER BY created_at DESC, id DESC LIMIT 1`,
+    )
+    .bind(userId, Date.now() - 86_400_000)
+    .first<{ device: string | null; country: string | null }>()
+  if (!row) return null
+  const where = [row.device, row.country].filter(Boolean).join(', ')
+  return {
+    kind: 'security',
+    title: 'New capture token created',
+    body: `${where ? `On ${where}. ` : ''}Not you? Open Security and sign out everywhere.`,
+    url: '/settings/security',
+    attention: true,
+  }
+}
+
+/**
  * Everything worth telling this user right now, most urgent first.
  *
  * `slot` selects the set: the morning digest is about what needs attention, the
@@ -393,7 +418,7 @@ export async function notificationsFor(
 ): Promise<Notification[]> {
   const morning = [dueReminders, nudges, captureSilence, pendingInvites, openClaims, counterOffers, paymentsToConfirm, capturesWaiting, billsDue, budgetThreshold, tasksDue]
   const evening = [todaySpend]
-  const checks = slot === 'morning' ? morning : slot === 'evening' ? evening : [...morning, ...evening]
+  const checks = slot === 'morning' ? morning : slot === 'evening' ? evening : [securityAlert, ...morning, ...evening]
 
   const settled = await Promise.all(checks.map((fn) => fn(db, userId).catch(() => null)))
   return settled.filter((n): n is Notification => n !== null)

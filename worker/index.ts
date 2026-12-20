@@ -1,8 +1,14 @@
 import { Hono } from 'hono'
+import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
 import type { AppEnv, Env } from './types.ts'
 import { health } from './routes/health.ts'
 import { auth, requireAuth } from './routes/auth.ts'
+import { authSessions } from './routes/auth-sessions.ts'
+import { passkeys } from './routes/passkeys.ts'
+import { passkeyLogin } from './routes/passkey-login.ts'
+import { stepUp } from './routes/step-up.ts'
+import { recoveryCodes } from './routes/recovery-codes.ts'
 import { tasks } from './routes/tasks.ts'
 import { habits } from './routes/habits.ts'
 import { settings } from './routes/settings.ts'
@@ -17,8 +23,11 @@ import { captureTokens } from './routes/capture-tokens.ts'
 import { captures } from './routes/captures.ts'
 import { notifications } from './routes/notifications.ts'
 import { search } from './routes/search.ts'
+import { purgeAuthEvents } from './lib/auth-events.ts'
+import { purgeConsumedChallenges } from './lib/passkey-ceremony.ts'
 import { runDigest, runReminders } from './scheduled.ts'
 import { test } from './routes/test.ts'
+import { requestIntegrity } from './lib/request-integrity.ts'
 
 // ─────────────────────────────────────────────────────────────
 // Daybook Worker — the Cloudflare-side replacement for server/index.ts.
@@ -59,9 +68,17 @@ app.use(
   }),
 )
 
+// FEAT-071: Origin + Content-Type checks on every /api write, before any route.
+app.use('/api/*', requestIntegrity)
+
 // Public routes (no auth required).
 app.route('/api', health)
 app.route('/api', auth)
+app.route('/api', authSessions)
+app.route('/api', passkeys)
+app.route('/api', passkeyLogin)
+app.route('/api', stepUp)
+app.route('/api', recoveryCodes)
 
 // /assets/* (hashed Vite chunks) is normally served straight off Cloudflare's
 // asset pipeline without ever reaching this Worker — wrangler.toml's
@@ -149,6 +166,13 @@ protectedApi.route('/', search)
 
 app.route('/api', protectedApi)
 
+// FEAT-072: the authz spec derives its route list from the app itself, so a new
+// route is probed with no one remembering to add it. Behind the /api/test/*
+// gate above (404 unless DAYBOOK_TEST), like every other test route.
+app.get('/api/test/routes', (c) =>
+  c.json(app.routes.filter((r) => r.method !== 'ALL').map((r) => ({ method: r.method, path: r.path }))),
+)
+
 // Any /api path that matched no route. Non-API, non-/assets/ paths never
 // reach the Worker at all.
 app.notFound((c) => c.json({ error: 'not found' }, 404))
@@ -157,6 +181,8 @@ app.notFound((c) => c.json({ error: 'not found' }, 404))
 // the client already parses (src/lib/api.ts), instead of a stack page.
 // Mirrors server/index.ts:90-100.
 app.onError((err, c) => {
+  // FEAT-082: carries its own body (code `enrolment_only`).
+  if (err instanceof HTTPException && err.res) return err.getResponse()
   const status =
     typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number'
       ? err.status
@@ -183,6 +209,8 @@ export default {
     switch (event.cron) {
       case '10 0 * * *': // 00:10 UTC = 08:10 MYT
         ctx.waitUntil(runDigest(env, 'morning'))
+        ctx.waitUntil(purgeAuthEvents(env)) // FEAT-077: 12-month audit retention
+        ctx.waitUntil(purgeConsumedChallenges(env)) // FEAT-080: expired single-use challenge ids
         break
       case '10 13 * * *': // 13:10 UTC = 21:10 MYT
         ctx.waitUntil(runDigest(env, 'evening'))

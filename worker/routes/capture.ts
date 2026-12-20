@@ -38,6 +38,7 @@ interface TokenRow {
   user_id: string
   label: string
   scope: string
+  expired: number
 }
 
 /**
@@ -51,7 +52,9 @@ export const requireCaptureToken: MiddlewareHandler<AppEnv> = async (c, next) =>
   if (!token) return c.json({ error: 'invalid capture token' }, 401)
 
   const row = await c.env.DB.prepare(
-    `SELECT id, user_id, label, scope FROM capture_tokens
+    `SELECT id, user_id, label, scope,
+            (expires_at IS NOT NULL AND expires_at <= datetime('now')) AS expired
+       FROM capture_tokens
       WHERE token_hash = ? AND revoked_at IS NULL`,
   )
     .bind(await hashToken(token))
@@ -60,6 +63,15 @@ export const requireCaptureToken: MiddlewareHandler<AppEnv> = async (c, next) =>
   // Same message for "no such token" and "revoked" — distinguishing them tells
   // an attacker which of their guesses once existed.
   if (!row) return c.json({ error: 'invalid capture token' }, 401)
+
+  // Distinct from "invalid": the holder already has the token, so naming the
+  // state leaks nothing, and the Shortcut must tell its owner what to do.
+  if (row.expired) {
+    return c.json(
+      { error: 'capture token expired — create a new one in Daybook under Settings > Connected devices and update the shortcut' },
+      401,
+    )
+  }
 
   c.set('userId', row.user_id)
   c.set('captureTokenId', row.id)

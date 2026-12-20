@@ -1,6 +1,17 @@
-> **Status:** Open · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Phase:** P2 · **Size:** M
+> **Status:** Archived (shipped) · **Filed:** 2026-11-29 · **Last verified:** 2026-12-19 · **Epic:** [EP-05](README.md) · **Phase:** P2 · **Size:** M
 
 # FEAT-077 — `auth_events` audit log with 12-month purge
+
+**Shipped 2026-12-19.** Migration `worker/migrations/0037_auth_events.sql` (mirrored
+`server/migrations/0036_auth_events.sql`); `worker/lib/auth-events.ts`; spec
+`e2e/138-auth-events.spec.ts` with DAYBOOK_TEST hooks `/api/test/auth-event`
+and `/api/test/purge-auth-events`. Owner signed off the schema 2026-12-19. Written now:
+`login` (login and signup) and `capture_token_minted`; other events are written
+by the item that adds the feature. Fields: user, type, device label, country,
+`created_at`. **No IP, user-agent, session id, password or token is stored.**
+A failed audit write is `console.error`ed and never fails the login. The purge
+(older than 365 days) rides the existing 08:10 MYT cron case, so no new cron.
+Own events are readable at `GET /api/auth/events` (scoped to the session user).
 
 **What.** An `auth_events` table recording login, passkey added/removed,
 recovery code used, enrolment token used, session revoked, sign out everywhere,

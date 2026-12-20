@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-09-16 · **Last verified:** 2026-11-29
+> **Status:** Open · **Filed:** 2026-09-16 · **Last verified:** 2026-12-19
 
 # EP-05 — Production hardening
 
@@ -32,25 +32,25 @@ design describes the control but gives it no phase.
 
 | ID | Title | Phase | Depends on | Size | Still needed? |
 |---|---|---|---|---|---|
-| [BUG-001](BUG-001-no-rate-limiting.md) | No rate limiting on the public URL (login rate limit) | P0 | — | S | **Yes** — highest-severity item in the backlog |
-| [BUG-014](BUG-014-spa-no-security-headers.md) | SPA document ships with no security headers and no CSP | P0 | — | M | **Yes** |
-| [BUG-015](BUG-015-self-settle-routes.md) | Debtor can mark their own split settled or unsettled | P0 | — | S | **Yes** — money integrity |
-| [BUG-016](BUG-016-push-upsert-reassign.md) | Push-subscription upsert can reassign another user's endpoint | P0 | — | S | **Yes** |
-| [BUG-017](BUG-017-actions-pinned-by-tag.md) | GitHub Actions pinned by tag in jobs holding Cloudflare credentials | P0 | — | S | **Yes** |
-| [FEAT-071](FEAT-071-origin-content-type-check.md) | Reject cross-origin and non-JSON writes | P0 | — | S | **Yes** |
-| [FEAT-072](FEAT-072-deny-by-default-authz-spec.md) | CI spec: every route denies another user's records | — | — | M | **Yes** |
-| [FEAT-073](FEAT-073-access-expiry-client.md) | Client recovers when the Access session expires | P1 | — | S | **Yes** — prerequisite for the gate |
+| [BUG-001](BUG-001-no-rate-limiting.md) | No rate limiting on the public URL (login rate limit) | P0 | — | S | **Shipped** |
+| [BUG-014](BUG-014-spa-no-security-headers.md) | SPA document ships with no security headers and no CSP | P0 | — | M | **Shipped** |
+| [BUG-015](BUG-015-self-settle-routes.md) | Debtor can mark their own split settled or unsettled | P0 | — | S | **Shipped** |
+| [BUG-016](BUG-016-push-upsert-reassign.md) | Push-subscription upsert can reassign another user's endpoint | P0 | — | S | **Shipped** |
+| [BUG-017](BUG-017-actions-pinned-by-tag.md) | GitHub Actions pinned by tag in jobs holding Cloudflare credentials | P0 | — | S | **Shipped** |
+| [FEAT-071](FEAT-071-origin-content-type-check.md) | Reject cross-origin and non-JSON writes | P0 | — | S | **Shipped** |
+| [FEAT-072](FEAT-072-deny-by-default-authz-spec.md) | CI spec: every route denies another user's records | — | — | M | **Shipped** |
+| [FEAT-073](FEAT-073-access-expiry-client.md) | Client recovers when the Access session expires | P1 | — | S | **Shipped** |
 | [FEAT-074](FEAT-074-cloudflare-access-gate.md) | Cloudflare Access in front of the app, JWT validated | P1 | FEAT-073 | M | **Yes, if both §3.1 checks pass** |
-| [FEAT-075](FEAT-075-session-cookie-hardening.md) | Session cookie: `__Host-` prefix and `SameSite=Strict` | P2 | — | S | **Yes** |
-| [FEAT-076](FEAT-076-sessions-v2-storage.md) | Sessions v2: hashed ids, real columns, idle and absolute expiry | P2 | FEAT-075 | L | **Yes** — schema |
-| [FEAT-077](FEAT-077-auth-events-audit.md) | `auth_events` audit log with 12-month purge | P2 | FEAT-076 | M | **Yes** — schema |
-| [FEAT-078](FEAT-078-security-page-sessions.md) | Settings → Security: session list, revoke, sign out everywhere | P2 | FEAT-076, FEAT-077 | M | **Yes** |
-| [FEAT-079](FEAT-079-high-risk-push-alerts.md) | Push alerts for high-risk auth events | P2 | FEAT-077, BUG-016 | S | **Yes**, once push secrets are set |
-| [FEAT-080](FEAT-080-passkeys.md) | Passkey registration and login, alongside passwords | P3 | FEAT-076–079 | L | **Yes** — schema; package approved |
-| [FEAT-081](FEAT-081-step-up-reauth.md) | Step-up re-authentication for sensitive operations | P3 | FEAT-080 | M | **Yes** |
-| [FEAT-082](FEAT-082-recovery-codes.md) | Recovery codes and enrolment-only sessions | P4 | FEAT-079, FEAT-080, FEAT-081 | M | **Yes** — schema |
+| [FEAT-075](FEAT-075-session-cookie-hardening.md) | Session cookie: `__Host-` prefix and `SameSite=Strict` | P2 | — | S | **Shipped** |
+| [FEAT-076](FEAT-076-sessions-v2-storage.md) | Sessions v2: hashed ids, real columns, idle and absolute expiry | P2 | FEAT-075 | L | **Shipped** |
+| [FEAT-077](FEAT-077-auth-events-audit.md) | `auth_events` audit log with 12-month purge | P2 | FEAT-076 | M | **Shipped** |
+| [FEAT-078](FEAT-078-security-page-sessions.md) | Settings → Security: session list, revoke, sign out everywhere | P2 | FEAT-076, FEAT-077 | M | **Shipped** |
+| [FEAT-079](FEAT-079-high-risk-push-alerts.md) | Push alerts for high-risk auth events | P2 | FEAT-077, BUG-016 | S | **Shipped** |
+| [FEAT-080](FEAT-080-passkeys.md) | Passkey registration and login, alongside passwords | P3 | FEAT-076–079 | L | **Shipped** |
+| [FEAT-081](FEAT-081-step-up-reauth.md) | Step-up re-authentication for sensitive operations | P3 | FEAT-080 | M | **Shipped** |
+| [FEAT-082](FEAT-082-recovery-codes.md) | Recovery codes and enrolment-only sessions | P4 | FEAT-079, FEAT-080, FEAT-081 | M | **Shipped** |
 | [FEAT-083](FEAT-083-break-glass-enrolment.md) | Break-glass enrolment workflow | P4 | FEAT-082 | M | **Yes** — schema |
-| [FEAT-084](FEAT-084-capture-token-expiry.md) | Optional expiry on capture tokens | — | — | S | Yes — schema |
+| [FEAT-084](FEAT-084-capture-token-expiry.md) | Optional expiry on capture tokens | — | — | S | **Shipped** |
 | [FEAT-085](FEAT-085-anthropic-key-encryption.md) | Encrypt the Anthropic key at rest | — | — | S | Yes |
 | [FEAT-086](FEAT-086-remove-passwords.md) | Remove password login | P5 | FEAT-080, FEAT-082, FEAT-083 | M | **Yes**, last |
 | [BUG-004](BUG-004-e2e-account-residue.md) | `e2e_*` account residue on the retired Mac | — | — | — | Consider dropping — the live D1 database is clean |

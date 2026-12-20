@@ -2,7 +2,9 @@ import { Hono } from 'hono'
 import type { AppEnv } from '../types.ts'
 import { readSession } from '../session.ts'
 import { runReminders } from '../scheduled.ts'
+import { purgeAuthEvents } from '../lib/auth-events.ts'
 import { isValidRemindAt } from '../lib.ts'
+import { malaysiaDay } from '../lib/recovery-codes.ts'
 
 // Test-only routes. Mounted only when DAYBOOK_TEST === '1' (set in
 // wrangler.toml's [env.dev]). The e2e suite achieves per-test isolation by
@@ -38,12 +40,85 @@ const WIPE_ORDER = [
   'tasks',
   'settings',
   'sessions',
+  'auth_events',
+  'passkeys',
+  'recovery_codes',
+  'recovery_attempts',
   'users',
 ]
 
 test.post('/test/reset', async (c) => {
   await c.env.DB.batch(WIPE_ORDER.map((t) => c.env.DB.prepare(`DELETE FROM ${t}`)))
   return c.json({ status: 'reset' })
+})
+
+// FEAT-076: the caller's session rows, and a way to age them. Expiry is wall-clock
+// and Date.now() cannot be moved from a browser, so the spec ages the stored
+// timestamps instead (same approach as backdate-settlement below).
+test.get('/test/sessions', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const { results } = await c.env.DB.prepare(
+    'SELECT sid, last_seen_at, idle_expires_at, absolute_expires_at FROM sessions WHERE user_id = ?',
+  )
+    .bind(userId)
+    .all()
+  return c.json(results)
+})
+
+test.post('/test/age-session', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const b = await c.req.json<{ field?: string }>().catch(() => ({}) as { field?: string })
+  const col = { last_seen: 'last_seen_at', idle: 'idle_expires_at', absolute: 'absolute_expires_at', step_up: 'step_up_at' }[b.field ?? '']
+  if (!col) return c.json({ error: 'field must be last_seen, idle, absolute or step_up' }, 400)
+  // last_seen goes 2h back (past the hourly touch); expiries go 1s into the past.
+  const ts = Date.now() - (col === 'last_seen_at' ? 2 * 3600_000 : col === 'step_up_at' ? 6 * 60_000 : 1000)
+  await c.env.DB.prepare(`UPDATE sessions SET ${col} = ? WHERE user_id = ?`).bind(ts, userId).run()
+  return c.json({ status: 'aged' })
+})
+
+// FEAT-077: insert an event back-dated by N days, and run the purge the cron runs.
+test.post('/test/auth-event', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const b = await c.req.json<{ days?: number }>().catch(() => ({}) as { days?: number })
+  const days = Number(b.days)
+  if (!Number.isFinite(days)) return c.json({ error: 'days is required' }, 400)
+  await c.env.DB.prepare(
+    "INSERT INTO auth_events (user_id, type, device, country, created_at) VALUES (?, 'login', 'aged', NULL, ?)",
+  )
+    .bind(userId, Date.now() - days * 86_400_000)
+    .run()
+  return c.json({ status: 'inserted' })
+})
+
+// FEAT-084: expire one of the caller's capture tokens (1s ago) without sleeping.
+test.post('/test/expire-capture-token', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const b = await c.req.json<{ id?: string }>().catch(() => ({}) as { id?: string })
+  const r = await c.env.DB.prepare(
+    "UPDATE capture_tokens SET expires_at = datetime('now', '-1 seconds') WHERE id = ? AND user_id = ?",
+  )
+    .bind(b.id ?? '', userId)
+    .run()
+  return c.json({ status: r.meta.changes ? 'expired' : 'not found' }, r.meta.changes ? 200 : 404)
+})
+
+// FEAT-079: the endpoints the last high-risk alert would have pushed to.
+test.get('/test/push-log', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const row = await c.env.DB.prepare("SELECT value FROM settings WHERE user_id = ? AND key = '_test_push_log'")
+    .bind(userId)
+    .first<{ value: string }>()
+  return c.json({ endpoints: row ? (JSON.parse(row.value) as string[]) : null })
+})
+
+test.post('/test/purge-auth-events', async (c) => {
+  await purgeAuthEvents(c.env)
+  return c.json({ status: 'purged' })
 })
 
 // Age a settlement by N days so the undo window can be tested at both edges.
@@ -206,4 +281,56 @@ test.post('/test/run-reminders', async (c) => {
     return c.json({ error: 'now must be YYYY-MM-DDTHH:MM' }, 400)
   }
   return c.json(await runReminders(c.env, typeof b.now === 'string' ? b.now : undefined))
+})
+
+// FEAT-080: set the stored sign count of the caller's passkeys, to exercise
+// clone detection (counter went backwards) and the synced case (stored 0).
+test.post('/test/passkey-counter', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const b = await c.req.json<{ counter?: number }>().catch(() => ({}) as { counter?: number })
+  if (!Number.isInteger(b.counter)) return c.json({ error: 'counter is required' }, 400)
+  await c.env.DB.prepare('UPDATE passkeys SET counter = ? WHERE user_id = ?').bind(b.counter, userId).run()
+  return c.json({ status: 'set' })
+})
+
+// FEAT-080: make the caller passwordless (empty hash never verifies), to
+// exercise the "never remove the last way in" guard.
+test.post('/test/clear-password', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  await c.env.DB.prepare("UPDATE users SET password_hash = '' WHERE id = ?").bind(userId).run()
+  return c.json({ status: 'set' })
+})
+
+// FEAT-082: set today's global redemption-attempt count, to reach the daily cap
+// without sending hundreds of requests.
+test.post('/test/recovery-attempts', async (c) => {
+  const b = await c.req.json<{ count?: number }>().catch(() => ({}) as { count?: number })
+  if (!Number.isInteger(b.count)) return c.json({ error: 'count is required' }, 400)
+  await c.env.DB.prepare(
+    'INSERT INTO recovery_attempts (day, count) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET count = excluded.count',
+  )
+    .bind(malaysiaDay(), b.count)
+    .run()
+  return c.json({ status: 'set' })
+})
+
+// FEAT-082: an enrolment-only session can reach no /test route (that is the
+// point), so inspect and age it by username. Returns its lifetime, and with
+// `expire` pushes its expiry into the past. `pushLog` is the last alert's target list.
+test.post('/test/recovery-session', async (c) => {
+  const b = await c.req.json<{ username?: string; expire?: boolean }>().catch(() => ({}) as { username?: string; expire?: boolean })
+  const row = await c.env.DB.prepare(
+    `SELECT s.sid, s.created_at, s.absolute_expires_at, u.id AS user_id FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE u.username = ? AND s.auth_method = 'recovery'`,
+  )
+    .bind(b.username ?? '')
+    .first<{ sid: string; created_at: number; absolute_expires_at: number; user_id: string }>()
+  if (!row) return c.json({ error: 'no recovery session' }, 404)
+  if (b.expire) await c.env.DB.prepare('UPDATE sessions SET absolute_expires_at = ? WHERE sid = ?').bind(Date.now() - 1000, row.sid).run()
+  const log = await c.env.DB.prepare("SELECT value FROM settings WHERE user_id = ? AND key = '_test_push_log'")
+    .bind(row.user_id)
+    .first<{ value: string }>()
+  return c.json({ ttlMs: row.absolute_expires_at - row.created_at, pushLog: log ? (JSON.parse(log.value) as string[]) : null })
 })

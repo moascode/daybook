@@ -18,6 +18,14 @@ export default defineConfig({
       '/api': {
         target: process.env.DAYBOOK_API_TARGET ?? 'http://localhost:3001',
         changeOrigin: true,
+        // FEAT-071: the Worker needs Origin === its own origin; changeOrigin
+        // rewrites Host only. Rewrite Origin to the target's, but only when the
+        // browser sent one, so a genuinely missing Origin still reaches the check.
+        configure: (proxy) => {
+          proxy.on('proxyReq', (proxyReq, req) => {
+            if (req.headers.origin) proxyReq.setHeader('origin', process.env.DAYBOOK_API_TARGET ?? 'http://localhost:3001')
+          })
+        },
       },
     },
   },

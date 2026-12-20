@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Severity:** high · **Phase:** P0 · **Size:** M
+> **Status:** Archived (shipped) · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Severity:** high · **Phase:** P0 · **Size:** M
 
 # BUG-014 — SPA document ships with no security headers and no CSP
 
@@ -35,4 +35,8 @@ widening the CSP only as far as evidence requires, and record the reason
 
 **Out of scope.** The Origin / Content-Type write check (FEAT-071).
 
-**Still needed?** **Yes** — no CSP means any XSS runs unbounded (threat T4).
+**Shipped.** `public/_headers` (matches `/*`, so the document, every deep SPA route and the assets) sets the design's CSP with the `sha256` of the inline theme script, HSTS, `Cross-Origin-Opener-Policy: same-origin` and `Permissions-Policy`. `/api/*` keeps `secureHeaders()`. Spec: `e2e/134-security-headers.spec.ts` (headers on `/` and a deep route; recomputes the hash from `dist/index.html`; zero `securitypolicyviolation` events and no CSP console errors across login, wallet, tasks, day and settings routes in light and dark; a canary proves the collector fires).
+
+**Violation sweep (2026-11-29, production build, headless Chromium).** None. No `img-src`/`style-src` widening was needed: React and the charts set styles through CSSOM, not `style=""` markup, and the only `blob:` use is an `<a href>` to the source photo plus `createImageBitmap`, neither of which `img-src` governs. **Widenings: none.** Re-open this section if a future feature adds a `blob:`/`data:` `<img>` or inline `<style>`. If the inline theme script changes, update the hash in `_headers` (the spec fails until you do).
+
+**Still needed?** No (was: yes — no CSP means any XSS runs unbounded, threat T4).

@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { User, Palette, Bell, Smartphone, Sparkles, Users } from 'lucide-react'
+import { User, Palette, Bell, Smartphone, Sparkles, Users, ShieldCheck } from 'lucide-react'
 import { modules, type ModuleDescriptor } from '@/components/layout/modules'
 
 export type SettingsGroup = 'You' | 'Household' | 'Modules'
@@ -32,6 +32,7 @@ export interface SettingsSection {
  */
 const youSections: SettingsSection[] = [
   { id: 'profile', label: 'Profile & security', path: '/settings/profile', group: 'You', icon: User },
+  { id: 'security', label: 'Security', path: '/settings/security', group: 'You', icon: ShieldCheck },
   { id: 'appearance', label: 'Appearance', path: '/settings/appearance', group: 'You', icon: Palette },
   { id: 'notifications', label: 'Notifications', path: '/settings/notifications', group: 'You', icon: Bell },
   { id: 'devices', label: 'Connected devices', path: '/settings/devices', group: 'You', icon: Smartphone },

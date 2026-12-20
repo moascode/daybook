@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Phase:** P0 · **Size:** S
+> **Status:** Archived (shipped) · **Filed:** 2026-11-29 · **Last verified:** 2026-11-29 · **Epic:** [EP-05](README.md) · **Phase:** P0 · **Size:** S
 
 # FEAT-071 — Reject cross-origin and non-JSON writes
 
@@ -32,4 +32,6 @@ setting stands between a foreign page and a write.
 
 **Out of scope.** Session cookie changes (FEAT-075).
 
-**Still needed?** **Yes** — cheap, and closes CSRF independently of the cookie.
+**Shipped.** `requestIntegrity` (`worker/lib/request-integrity.ts`) runs first on `/api/*`. A non-GET whose `Origin` is not the request's own origin, or has none, gets 403 `{error}`; `/api/capture/*` is exempt from that check only. A write with a body (Content-Length > 0 or chunked) that is not `application/json` gets 415. The app sends JSON everywhere and no upload uses FormData (photo import posts JSON), so nothing needed a body-type exemption. Playwright's `page.request` sends no `Origin`, so `playwright.config.ts` sets `extraHTTPHeaders.Origin` and `global-setup.ts` sends it on the reset call. Spec: `e2e/133-request-integrity.spec.ts`.
+
+**Still needed?** No (was: yes — cheap, and closes CSRF independently of the cookie).

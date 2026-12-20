@@ -1,4 +1,4 @@
-> **Status:** Live · **Last verified:** 2026-09-16
+> **Status:** Live · **Last verified:** 2026-12-20
 
 # Project structure
 
@@ -164,14 +164,24 @@ worker/
 │   ├── merchant-map.ts              ← builtin cold-start merchant→category map
 │   ├── notifications.ts             ← the six digests, shared by the bell and push
 │   ├── rate-limit.ts                ← overRateLimit(), used by every metered route
+│   ├── passkey-challenge.ts         ← stateless HMAC-sealed WebAuthn challenge (current + previous SESSION_SECRET)
+│   ├── recovery-codes.ts            ← code generate/hash/normalise, Malaysian-day key for the global cap (FEAT-082)
+│   ├── enrolment-scope.ts           ← allow-list for recovery-code (enrolment-only) sessions, 403 `enrolment_only`
+│   ├── step-up.ts                   ← requireRecentAuth(5 min) over sessions.step_up_at (FEAT-081)
+│   ├── passkey-ceremony.ts          ← RP id/origin from the request host, challenge cookie, PASSKEY_LIMITER
 │   └── webpush.ts                   ← VAPID signing + push delivery (v3 P4)
 └── routes/
     ├── health.ts                    ← GET /api/health (public)
     ├── auth.ts                      ← signup/login/logout/me/change-password + requireAuth
+    ├── auth-sessions.ts             ← /api/auth/sessions list, revoke one, revoke-all (opaque handles)
+    ├── passkeys.ts                  ← /api/auth/passkeys list, register (options + verify), remove (own rows only)
+    ├── recovery-codes.ts            ← /api/auth/recovery-codes (status, generate behind step-up) and /redeem (public, per-IP + daily cap)
+    ├── step-up.ts                   ← /api/auth/step-up/{options,verify}: passkey (or password if none) refreshes step_up_at
+    ├── passkey-login.ts             ← /api/auth/passkey/login/{options,verify}, unauthenticated, per-IP limited
     ├── tasks.ts                     ← /api/tasks (incl. /tasks/:id/nudge, /tasks/nudged-today), /api/task-templates (auth)
     ├── settings.ts                  ← GET /api/settings, PUT /api/settings/:key (auth)
     ├── groups.ts                    ← /api/groups, /api/invites, /api/users/search (auth)
-    ├── settlements.ts               ← /api/settlements, /api/transaction-shares/:id/* (auth)
+    ├── settlements.ts               ← /api/settlements (auth)
     ├── search.ts                    ← GET /api/search — transactions, tasks, accounts (R17 §1)
     ├── notifications.ts             ← /api/notifications/* + push subscriptions (R17 §3, P4)
     ├── capture.ts                   ← /api/capture/* — BEARER TOKEN ONLY, never the cookie (R18)
