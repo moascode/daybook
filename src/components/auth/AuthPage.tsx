@@ -4,6 +4,7 @@ import { api, ApiError } from '@/lib/api'
 import { useAppStore, type AuthUser } from '@/stores/app.store'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { passkeyErrorMessage, passkeysSupported, signInWithPasskey } from '@/lib/passkeys'
 
 type Mode = 'login' | 'signup'
 
@@ -65,6 +66,18 @@ export function AuthPage() {
     }
   }
 
+  async function handlePasskey() {
+    setError(null)
+    setSubmitting(true)
+    try {
+      setUser(await signInWithPasskey())
+    } catch (err) {
+      setError(passkeyErrorMessage(err))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   return (
     <div className="flex h-screen items-center justify-center bg-surface-sunken px-4">
       <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-8 shadow-sm">
@@ -119,6 +132,13 @@ export function AuthPage() {
                 : 'Create account'}
           </Button>
         </form>
+
+        {/* Named "Use a passkey", not "Sign in with…": specs match the submit button by /Sign in/ substring. */}
+        {mode === 'login' && passkeysSupported() && (
+          <Button type="button" variant="secondary" size="lg" className="mt-3 w-full" disabled={submitting} onClick={() => void handlePasskey()}>
+            Use a passkey
+          </Button>
+        )}
 
         <p className="mt-5 text-center text-sm text-fg-subtle">
           {mode === 'login' ? "Don't have an account?" : 'Already have an account?'}{' '}

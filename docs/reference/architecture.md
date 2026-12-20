@@ -1,4 +1,4 @@
-> **Status:** Live · **Last verified:** 2026-09-16
+> **Status:** Live · **Last verified:** 2026-12-20
 
 # Architecture
 
@@ -186,6 +186,8 @@ function before any public deploy.
 | `hono` | ^4.12 | Workers-native router; replaces `express` in the Worker |
 | `wrangler` | ^4.114 | Cloudflare CLI — build, local dev, D1 migrations, deploy (dev) |
 | `@cloudflare/workers-types` | ^5 | Workers runtime type definitions (dev) |
+| `@simplewebauthn/server` | 14.2.1 | WebAuthn registration and assertion verification in the Worker (FEAT-080; approved by the owner 2026-11-29, schema and use confirmed 2026-12-19). Uses Web Crypto; no Node APIs. |
+| `@simplewebauthn/browser` | 14.2.0 | Drives `navigator.credentials` in the client (FEAT-080, same approval) |
 
 > Approved per `docs/archive/option-2-workers-d1-plan.md` §7. **The cutover happened**
 > — the Worker serves production and `server/` serves nothing. Both trees are

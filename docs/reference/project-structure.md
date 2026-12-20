@@ -164,11 +164,15 @@ worker/
 │   ├── merchant-map.ts              ← builtin cold-start merchant→category map
 │   ├── notifications.ts             ← the six digests, shared by the bell and push
 │   ├── rate-limit.ts                ← overRateLimit(), used by every metered route
+│   ├── passkey-challenge.ts         ← stateless HMAC-sealed WebAuthn challenge (current + previous SESSION_SECRET)
+│   ├── passkey-ceremony.ts          ← RP id/origin from the request host, challenge cookie, PASSKEY_LIMITER
 │   └── webpush.ts                   ← VAPID signing + push delivery (v3 P4)
 └── routes/
     ├── health.ts                    ← GET /api/health (public)
     ├── auth.ts                      ← signup/login/logout/me/change-password + requireAuth
     ├── auth-sessions.ts             ← /api/auth/sessions list, revoke one, revoke-all (opaque handles)
+    ├── passkeys.ts                  ← /api/auth/passkeys list, register (options + verify), remove (own rows only)
+    ├── passkey-login.ts             ← /api/auth/passkey/login/{options,verify}, unauthenticated, per-IP limited
     ├── tasks.ts                     ← /api/tasks (incl. /tasks/:id/nudge, /tasks/nudged-today), /api/task-templates (auth)
     ├── settings.ts                  ← GET /api/settings, PUT /api/settings/:key (auth)
     ├── groups.ts                    ← /api/groups, /api/invites, /api/users/search (auth)

@@ -7,7 +7,13 @@ import { countryOf, deviceOf } from '../session.ts'
 // the country. Never an IP, user-agent, session id, password or token.
 
 /** The events written so far; later features add theirs (passkey_added, ...). */
-export type AuthEventType = 'login' | 'capture_token_minted' | 'session_revoked' | 'signed_out_everywhere'
+export type AuthEventType =
+  | 'login'
+  | 'capture_token_minted'
+  | 'session_revoked'
+  | 'signed_out_everywhere'
+  | 'passkey_added'
+  | 'passkey_removed'
 
 export const RETENTION_MS = 365 * 24 * 60 * 60 * 1000 // 12 months
 

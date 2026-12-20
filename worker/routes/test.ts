@@ -40,6 +40,7 @@ const WIPE_ORDER = [
   'settings',
   'sessions',
   'auth_events',
+  'passkeys',
   'users',
 ]
 
@@ -277,4 +278,15 @@ test.post('/test/run-reminders', async (c) => {
     return c.json({ error: 'now must be YYYY-MM-DDTHH:MM' }, 400)
   }
   return c.json(await runReminders(c.env, typeof b.now === 'string' ? b.now : undefined))
+})
+
+// FEAT-080: set the stored sign count of the caller's passkeys, to exercise
+// clone detection (counter went backwards) and the synced case (stored 0).
+test.post('/test/passkey-counter', async (c) => {
+  const userId = await readSession(c)
+  if (!userId) return c.json({ error: 'not authenticated' }, 401)
+  const b = await c.req.json<{ counter?: number }>().catch(() => ({}) as { counter?: number })
+  if (!Number.isInteger(b.counter)) return c.json({ error: 'counter is required' }, 400)
+  await c.env.DB.prepare('UPDATE passkeys SET counter = ? WHERE user_id = ?').bind(b.counter, userId).run()
+  return c.json({ status: 'set' })
 })

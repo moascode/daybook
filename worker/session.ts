@@ -137,7 +137,11 @@ export async function readSession(c: Context<AppEnv>): Promise<string | null> {
  * is session regeneration on authentication, the fixation defence: an attacker
  * who fixes a victim's pre-login sid must not still hold a valid id afterwards.
  */
-export async function createSession(c: Context<AppEnv>, userId: string): Promise<void> {
+export async function createSession(
+  c: Context<AppEnv>,
+  userId: string,
+  how: { method: 'password' | 'passkey'; credentialId?: string } = { method: 'password' },
+): Promise<void> {
   const secret = secretOf(c)
 
   const previous = await cookieSid(c)
@@ -158,10 +162,13 @@ export async function createSession(c: Context<AppEnv>, userId: string): Promise
     c.env.DB
       .prepare(
         `INSERT INTO sessions (sid, sess, expire, user_id, created_at, last_seen_at, idle_expires_at,
-                               absolute_expires_at, auth_method, device, country)
-         VALUES (?, '{}', ?, ?, ?, ?, ?, ?, 'password', ?, ?)`,
+                               absolute_expires_at, auth_method, credential_id, device, country)
+         VALUES (?, '{}', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(await hashSid(sid), absolute, userId, now, now, now + IDLE_MS, absolute, deviceOf(c), country),
+      .bind(
+        await hashSid(sid), absolute, userId, now, now, now + IDLE_MS, absolute,
+        how.method, how.credentialId ?? null, deviceOf(c), country,
+      ),
   ])
 
   await setSignedCookie(c, COOKIE, sid, secret, { ...cookieOpts(), maxAge: ABSOLUTE_MS / 1000 })

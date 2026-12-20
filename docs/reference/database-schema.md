@@ -157,6 +157,16 @@ raw ids), signing both users out once.
 Never holds an IP, user-agent, session id, password or token. Rows older than
 365 days are deleted by the 08:10 MYT cron.
 
+**`passkeys` (FEAT-080, worker migration 0039 / server 0038).** One row per WebAuthn
+credential: `id` (credential id, base64url, primary key), `user_id` (cascade),
+`public_key` (COSE, base64url), `counter`, `device_type` (`singleDevice` |
+`multiDevice`, i.e. synced), `backed_up`, `transports` (JSON), `name`,
+`created_at`, `last_used_at` (epoch ms) and `last_challenge`, the challenge the
+last login consumed (login challenges are stateless cookies, so this is what makes
+a replay fail). `idx_passkeys_user(user_id)`. Sessions started from one carry
+`auth_method = 'passkey'` and the credential id in `sessions.credential_id`.
+`auth_events.type` gains `passkey_added` and `passkey_removed`.
+
 **`capture_tokens.expires_at` (FEAT-084, worker migration 0038 / server 0037).**
 Nullable TEXT, UTC `YYYY-MM-DD HH:MM:SS` (same form as `datetime('now')`). NULL
 means the token never expires. A token whose `expires_at` is not after now is

@@ -1,3 +1,4 @@
+import { PasskeysCard } from '../PasskeysCard'
 import { SessionsCard } from '../SessionsCard'
 import { RecentActivityCard } from '../RecentActivityCard'
 
@@ -7,6 +8,7 @@ export function SecuritySettings() {
     <div className="mx-auto max-w-lg md:mx-0 md:max-w-xl">
       <h1 className="page-title mb-6">Security</h1>
       <div className="space-y-5">
+        <PasskeysCard />
         <SessionsCard />
         <RecentActivityCard />
       </div>

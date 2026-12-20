@@ -11,6 +11,8 @@ export interface Env {
   ASSETS: Fetcher
   /** Workers Rate Limiting binding for /auth/login (BUG-001). */
   LOGIN_LIMITER: RateLimit
+  /** Workers Rate Limiting binding for the unauthenticated passkey routes (FEAT-080). */
+  PASSKEY_LIMITER: RateLimit
 
   /**
    * HMAC key for signing the session cookie.
@@ -21,6 +23,12 @@ export interface Env {
    * forgeable, so failing closed is the only safe behaviour.
    */
   SESSION_SECRET: string
+  /**
+   * The key SESSION_SECRET replaced. Optional: while set, passkey challenges sealed
+   * with it still verify, so rotating SESSION_SECRET does not break an in-flight
+   * ceremony (FEAT-080). Remove it a few minutes after the rotation.
+   */
+  SESSION_SECRET_PREVIOUS?: string
 
   /**
    * `'true'` enables POST /api/auth/signup. Anything else disables it (403).

@@ -15,6 +15,8 @@ interface AuthEvent {
 const LABELS: Record<string, string> = {
   login: 'Signed in',
   capture_token_minted: 'Capture token created',
+  passkey_added: 'Passkey added',
+  passkey_removed: 'Passkey removed',
   session_revoked: 'Session revoked',
   signed_out_everywhere: 'Signed out everywhere',
 }
