@@ -375,20 +375,21 @@ test.describe('103 — Recurring: exact mock parity (band, calendar, price rises
     expect(before.posted).toBe(0)
   })
 
-  test('resuming the rule lets the next sweep catch up the missed charge', async () => {
+  // BUG-029 (EP-11): resuming skips what was missed while paused instead of backposting it.
+  test('resuming the rule skips the missed charge rather than backposting it', async () => {
     await page.goto('/wallet/recurring')
     await page.getByRole('tab', { name: 'Paused' }).click()
     await openRowMenu(page, 'SilentBill')
     await page.getByRole('menuitem', { name: 'Resume SilentBill' }).click()
-    await expect(page.getByTestId('toast').filter({ hasText: /Resumed SilentBill/ })).toContainText(/catch up any missed charges/)
+    await expect(page.getByTestId('toast').filter({ hasText: /Resumed SilentBill/ })).toContainText(/missed while paused were skipped/)
 
     const res = await page.request.post(`${API}/recurring-transactions/process`)
     expect(res.ok()).toBeTruthy()
     const body = await res.json()
-    expect(body.posted).toBeGreaterThan(0)
+    expect(body.posted).toBe(0)
 
     const txns = await (await page.request.get(`${API}/transactions?dateFrom=2000-01-01&dateTo=${businessToday()}`)).json()
-    expect(txns.some((t: { merchant: string }) => t.merchant === 'SilentBill')).toBe(true)
+    expect(txns.some((t: { merchant: string }) => t.merchant === 'SilentBill')).toBe(false)
   })
 
   // ── Detect from history ──────────────────────────────────────────────────

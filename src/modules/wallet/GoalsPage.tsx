@@ -262,7 +262,7 @@ export function GoalsPage() {
 
   const handleAddMoneySubmit = useCallback(async (data: TransactionFormData) => {
     try {
-      await addTransaction(data)
+      await addTransaction({ ...data, applyRules: true })
     } catch (err) {
       addToast({ message: errorMessage(err, 'Could not save the transfer — please try again.'), duration: 4000 })
       throw err

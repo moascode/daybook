@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { api } from '@/lib/api'
 import { useWalletStore } from '@/stores/wallet.store'
 import { errorMessage, formatMYR, todayISO } from '@/lib/utils'
-import { ruleSplitRequest } from '@/lib/rules'
+import { mapRule, matchRule, ruleChanges, ruleSplitRequest } from '@/lib/rules'
 import { useToastStore } from '@/stores/toast.store'
 import type { Account, Transaction, Category, TransactionType, Budget, RecurringTransaction, RecurrenceFrequency, Goal, GoalFlow } from '@/types/wallet.types'
 
@@ -253,6 +253,30 @@ interface TransactionInput {
   importHash?: string
   /** A rule's split the user chose to apply in TransactionForm — created right after the save. */
   ruleSplit?: RuleSplitInput | null
+  /** BUG-040: set by hand-entry surfaces (form, composer, quick add). Undo and transfer legs leave it off. */
+  applyRules?: boolean
+}
+
+/**
+ * BUG-040: a hand-entered row with no category gets the first matching rule's
+ * category and tags, as the Rules copy promises ("entered by hand"). A split
+ * stays an explicit choice (the form's rule hint), because it involves someone
+ * else. A failed rules fetch never blocks the save, but it is said out loud.
+ */
+async function withRules(data: Omit<TransactionInput, 'ruleSplit' | 'applyRules'>, categories: Category[]) {
+  if (data.categoryId || data.type === 'transfer') return data
+  let rules
+  try {
+    rules = (await api.get<Record<string, unknown>[]>('/rules')).map(mapRule)
+  } catch (err) {
+    useToastStore.getState().addToast({ message: errorMessage(err, "Couldn't check your rules — saved without them."), duration: 5000 })
+    return data
+  }
+  const tags = data.tags ?? []
+  const rule = matchRule(rules, { accountId: data.accountId, categoryId: null, merchant: data.merchant ?? '', description: data.description ?? '', tags })
+  if (!rule) return data
+  const changes = ruleChanges(rule, { type: data.type, categoryId: null, tags, alreadySplit: true }, categories)
+  return { ...data, categoryId: changes.categoryId ?? data.categoryId, tags: changes.tags ?? data.tags }
 }
 
 export interface RuleSplitInput {
@@ -494,7 +518,8 @@ export function useWallet() {
 
   // ── Transaction CRUD ────────────────────────────
 
-  const addTransaction = useCallback(async ({ ruleSplit, ...data }: TransactionInput): Promise<Transaction> => {
+  const addTransaction = useCallback(async ({ ruleSplit, applyRules, ...input }: TransactionInput): Promise<Transaction> => {
+    const data = applyRules ? await withRules(input, useWalletStore.getState().categories) : input
     const row = await api.post<TransactionRow>('/transactions', {
       ...data,
       date: data.date ?? todayISO(),
@@ -679,8 +704,9 @@ export function useWallet() {
   }, [])
 
   // Post a single rule immediately and advance its schedule one period.
-  const postRecurringNow = useCallback(async (id: string): Promise<void> => {
-    const row = await api.post<RecurringRow>(`/recurring-transactions/${id}/post`)
+  // `force` posts even when the server finds the same bill already in the ledger (BUG-029).
+  const postRecurringNow = useCallback(async (id: string, force = false): Promise<void> => {
+    const row = await api.post<RecurringRow>(`/recurring-transactions/${id}/post`, force ? { force: true } : {})
     useWalletStore.getState().updateRecurringTransaction(id, mapRecurring(row))
   }, [])
 

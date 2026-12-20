@@ -311,3 +311,42 @@ Checked in the rendered page at 375px and 320px, light and dark (no `dark:` vari
   - The bulk-bar spec also checks the bar after scrolling to the end of the list.
 - **Pre-existing flake, not fixed:** `e2e/91-tasks-upcoming.spec.ts` "keyboard drag-and-drop…" failed 1 in 5
   repeats both on this branch and on a clean `origin/main` worktree. Out of scope for EP-11; worth filing.
+
+## Batch 6 — Recurring, capture, rules (BUG-029, BUG-032, BUG-040)
+
+### BUG-029 · Resume and "Post now"
+- **Resume:** when a paused rule is resumed (PATCH `paused: false`, no explicit `nextDueDate`), its next due
+  date moves forward past every occurrence that fell before today. An occurrence due *today* still posts.
+  "Missed while paused" is treated as "skipped", which is what pausing means.
+  - **Option rejected:** a "post the missed ones?" prompt. That's a new feature, and the silent backfill
+    was the bug.
+- **Post now duplicates:** the server refuses with 409 when the same account already has a same-type,
+  same-amount transaction within ±3 days whose merchant overlaps the rule's (either contains the other,
+  case-insensitive; any merchant if the rule has none). The page shows the reason with a "Post anyway" action,
+  which sends `force: true`. The ±3 days (narrow enough that last week's posting of a weekly rule isn't a twin) and the loose merchant match are judgement calls: they catch
+  "NETFLIX.COM" against "Netflix" but can also flag a genuine second same-price charge that week. That case is
+  one tap away.
+- **Undo:** remove the twin check in `POST /recurring-transactions/:id/post` and the resume block in PATCH.
+
+### BUG-032 · Capture refunds
+- A negative amount is no longer rejected. It is stored as a positive amount with its direction flipped
+  (expense → income, i.e. a refund; income → expense, a reversal; a negative transfer is refused) and lands in the Inbox for review like any capture. Zero and non-numbers
+  are still refused ("amount must be a non-zero number"); spec 78 was updated to match.
+- A body that isn't a JSON object now gets "the request body must be a JSON object" instead of the misleading
+  Idempotency-Key error.
+- **Not done:** a refund isn't auto-categorised to the original purchase's category. The reviewer picks it,
+  and the BUG-024 refund rules then apply.
+
+### BUG-040 · Rules on hand-entered transactions
+- **Options:** (a) change the copy to say rules only suggest; (b) apply rules to hand-entered rows.
+- **Chose (b), in the one shared path:** `useWallet.addTransaction`, opted in (`applyRules`) by the hand-entry
+  surfaces only — transaction form and page composers (Transactions, Overview), quick add and goal "add money".
+  Undo-of-delete and transfer-leg creation stay off so they restore exactly what they were given (review finding). When the row
+  has no category, the first matching rule's category and tags are applied on save. A split is NOT applied
+  automatically: it moves money onto someone else, so it stays the form's explicit "Apply" hint. A row where
+  you picked a category is left alone.
+- If the rules can't be loaded, the row still saves and a toast says rules weren't checked.
+- **Out of scope:** "mark as transfer" / "exclude" rule actions are new features, not this bug.
+- **Undo:** drop `withRules` from `addTransaction` in `src/hooks/useWallet.ts`.
+- **Copy (BUG-029):** the resume toast used to say "the next run will catch up any missed charges"; it now
+  says "charges missed while paused were skipped." Spec 103's catch-up test was inverted to match.

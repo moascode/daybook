@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #310](https://github.com/moascode/daybook/pull/310)) · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
 
 # BUG-032 — Phone capture rejects refunds and negative amounts
 
@@ -12,4 +12,4 @@
 
 **Impact.** Data loss (silent on the phone side).
 
-**Still needed?** Yes.
+**Still needed?** No — shipped in [PR #310](https://github.com/moascode/daybook/pull/310). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).
