@@ -22,7 +22,7 @@ narrative; `CLAUDE.md` is the standing instruction. If the two ever disagree,
 
 ## Release record
 
-Reconciled against `git tag` on 2026-12-20. Regenerate with:
+Reconciled against `git tag` on 2026-12-21. Regenerate with:
 
 ```
 git for-each-ref --sort=-creatordate --format='%(refname:short) %(creatordate:short) %(subject)' refs/tags
@@ -30,6 +30,8 @@ git for-each-ref --sort=-creatordate --format='%(refname:short) %(creatordate:sh
 
 | Tag | Date | What |
 |---|---|---|
+| v3.28.0 | 2026-12-21 | Reports: hover/tap values on the charts; Category trends gains period totals, peaks and an All spending row (FEAT-108, #314) |
+| v3.27.0 | 2026-12-21 | EP-05 security hardening: sessions, passkeys, recovery (#303) |
 | v3.26.0 | 2026-12-20 | EP-11 wallet production readiness: all 23 bugs (BUG-018 to BUG-040) across PRs #305–#311 — refunds net spending, goals split the balance by priority, CSV Debit/Credit and card statements, Shared badge/bell and settle-up cap, phone layout, recurring resume skips missed charges and Post now catches duplicates, capture accepts refunds, rules apply to hand-entered rows, failed loads say so. Decisions: `docs/backlog/EP-11-wallet-production-readiness/decisions-2026-12-20.md` |
 | v3.25.0 | 2026-11-09 | Rules match on description and tags, with a form hint and apply-to-past (#296); quick add opens in place (#295) |
 | v3.24.0 | 2026-11-09 | CSV import labels duplicates and defaults to update (#293); Wallet pages share the Tasks page width (#294) |

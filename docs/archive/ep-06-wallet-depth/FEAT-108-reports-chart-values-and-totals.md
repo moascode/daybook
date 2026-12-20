@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-21 · **Epic:** [EP-06](README.md)
+> **Status:** Archived · **Last verified:** 2026-12-21 · **Filed:** 2026-12-21 · **Shipped:** 2026-12-21 (PR #314, `v3.28.0`) · **Epic:** [EP-06](../../backlog/EP-06-wallet-depth/README.md)
 
 # FEAT-108 — Reports: hover values, category totals and peaks
 
@@ -27,4 +27,4 @@ or total for the chosen timeline.
 **Out of scope.** New charts, drill-down to transactions, changing what
 Average or Change compare against, any schema or API change.
 
-**Still needed?** Yes.
+**Shipped as.** `useChartTip.tsx`, `CategoryTrends.tsx`; spec `e2e/146-reports-values-totals.spec.ts`.
