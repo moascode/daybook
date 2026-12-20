@@ -1,4 +1,4 @@
-> **Status:** Live · **Last verified:** 2026-12-19
+> **Status:** Live · **Last verified:** 2026-12-21
 
 # Backlog
 
@@ -41,7 +41,7 @@ every item under it still needed?* Both are answered in the epic's own file.
 | [EP-03](EP-03-consistency-remainder/README.md) | Consistency remainder | 4 | Open |
 | [EP-04](EP-04-money-figure-correctness/README.md) | Money-figure correctness | 2 | Open |
 | [EP-05](EP-05-production-hardening/README.md) | Production hardening | 22 | Open |
-| [EP-06](EP-06-wallet-depth/README.md) | Wallet depth | 2 | Open |
+| [EP-06](EP-06-wallet-depth/README.md) | Wallet depth | 3 | Open |
 | [EP-07](EP-07-tasks-depth/README.md) | Tasks depth | 2 | Open |
 | [EP-08](EP-08-trips-module/README.md) | Trips module | 8 | **Needs decision** |
 | [EP-09](EP-09-day-module/README.md) | Day module | 6 | Open |
@@ -117,6 +117,7 @@ shipped — see the epic's own
 |---|---|---|---|
 | [FEAT-024](EP-06-wallet-depth/FEAT-024-shared-minimum-transfers.md) | Feature | Shared: group-wide minimum-transfer set | Yes — R9. Touches settlement maths — see the §3 CAS trap before starting. |
 | [FEAT-025](EP-06-wallet-depth/FEAT-025-shared-split-rules.md) | Feature | Shared: split rules with staleness | Yes — R9, unstarted |
+| [FEAT-108](EP-06-wallet-depth/FEAT-108-reports-chart-values-and-totals.md) | Feature | Reports: hover values, category totals and peaks | Yes — owner hit it using the page |
 
 ### [EP-07](EP-07-tasks-depth/README.md) — Tasks depth
 
