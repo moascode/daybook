@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-09-16 · **Last verified:** 2026-10-10 · **Roadmap:** R8–R9
+> **Status:** Open · **Filed:** 2026-09-16 · **Last verified:** 2026-12-21 · **Roadmap:** R8–R9
 
 # EP-06 — Wallet depth
 
@@ -63,6 +63,7 @@ FEAT-022 and FEAT-023 whole. All ten item docs are archived above.
 |---|---|---|
 | [FEAT-024](FEAT-024-shared-minimum-transfers.md) | Shared: group-wide minimum-transfer set | Yes — read the settlement CAS trap first |
 | [FEAT-025](FEAT-025-shared-split-rules.md) | Shared: split rules with staleness | Yes |
+| [FEAT-108](FEAT-108-reports-chart-values-and-totals.md) | Reports: hover values, category totals and peaks | Yes |
 
 **FEAT-063–FEAT-069, filed 2026-10-02**, are a second-pass design-adoption
 audit (same pipeline as the Tasks module's FEAT-054–062): the real running
