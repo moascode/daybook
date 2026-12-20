@@ -44,10 +44,10 @@ deletion, file download.
 | [BUG-026](BUG-026-csv-debit-credit-columns.md) | Bug | CSV import breaks on separate Debit and Credit columns | Shipped — [PR #306](https://github.com/moascode/daybook/pull/306) |
 | [BUG-027](BUG-027-card-statement-sign-and-payment.md) | Bug | Card statement import gets signs wrong and counts card payments twice | Shipped — [PR #306](https://github.com/moascode/daybook/pull/306) |
 | [BUG-028](BUG-028-card-utilisation-abs.md) | Bug | Card usage uses the absolute balance, and card debt adds to total balance | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |
-| [BUG-029](BUG-029-recurring-resume-backposts.md) | Bug | Resuming a recurring rule posts every missed charge; Post now duplicates imported bills | Yes — checked in the code |
+| [BUG-029](BUG-029-recurring-resume-backposts.md) | Bug | Resuming a recurring rule posts every missed charge; Post now duplicates imported bills | Shipped — [PR #310](https://github.com/moascode/daybook/pull/310) |
 | [BUG-030](BUG-030-full-ledger-link-broken.md) | Bug | Reports "Full ledger" opens an error page | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |
 | [BUG-031](BUG-031-bell-counts-income-as-bills.md) | Bug | Bell's "bills due soon" counts recurring income and names nothing | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |
-| [BUG-032](BUG-032-capture-rejects-refunds.md) | Bug | Phone capture rejects refunds and negative amounts | Yes |
+| [BUG-032](BUG-032-capture-rejects-refunds.md) | Bug | Phone capture rejects refunds and negative amounts | Shipped — [PR #310](https://github.com/moascode/daybook/pull/310) |
 | [BUG-033](BUG-033-bulk-bar-offscreen.md) | Bug | Bulk action bar renders off-screen on long lists | Shipped — [PR #309](https://github.com/moascode/daybook/pull/309) |
 | [BUG-034](BUG-034-phone-hides-page-actions.md) | Bug | Phone hides page actions with no replacement | Shipped — [PR #309](https://github.com/moascode/daybook/pull/309) |
 | [BUG-035](BUG-035-phone-layout-overflow.md) | Bug | Budgets rows and Week rhythm overflow on phone | Shipped — [PR #309](https://github.com/moascode/daybook/pull/309) |
@@ -55,7 +55,7 @@ deletion, file download.
 | [BUG-037](BUG-037-partner-share-uncategorised.md) | Bug | A partner's share of shared spending is uncategorised and floods their ledger | Shipped — [PR #308](https://github.com/moascode/daybook/pull/308) |
 | [BUG-038](BUG-038-shared-notifications-and-badges.md) | Bug | Shared badge never clears and the bell is silent on counter-offers and payments | Shipped — [PR #308](https://github.com/moascode/daybook/pull/308) |
 | [BUG-039](BUG-039-csv-junk-rows-imported.md) | Bug | CSV import pre-ticks failed, invalid-date and total rows | Shipped — [PR #306](https://github.com/moascode/daybook/pull/306) |
-| [BUG-040](BUG-040-rules-skip-manual-entries.md) | Bug | Merchant rules don't apply to hand-entered transactions | Yes |
+| [BUG-040](BUG-040-rules-skip-manual-entries.md) | Bug | Merchant rules don't apply to hand-entered transactions | Shipped — [PR #310](https://github.com/moascode/daybook/pull/310) |
 | [FEAT-087](FEAT-087-reconcile-balance.md) | Feature | Reconcile an account to its real balance | Yes — the biggest gap; nothing catches drift |
 | [FEAT-088](FEAT-088-confirm-variable-bills.md) | Feature | Confirm variable recurring bills before posting | Yes |
 | [FEAT-089](FEAT-089-yearly-recurrence.md) | Feature | Yearly recurring bills | Yes — road tax and insurance cannot be entered |

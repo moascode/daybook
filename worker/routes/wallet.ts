@@ -3461,6 +3461,32 @@ wallet.post('/recurring-transactions/:id/post', async (c) => {
   }
 
   const today = todayStr()
+
+  // BUG-029: a bill imported from the bank is the same payment. Refuse a second
+  // copy within a week of today unless the caller confirms (`force`).
+  const b = await body(c)
+  if (b.force !== true) {
+    const twin = await c.env.DB.prepare(
+      `SELECT date, merchant FROM transactions
+        WHERE user_id = ? AND account_id = ? AND type = ? AND ABS(amount - ?) < 0.005
+          AND date BETWEEN ? AND ?
+          AND (? = '' OR INSTR(LOWER(merchant), LOWER(?)) > 0
+               OR (merchant <> '' AND INSTR(LOWER(?), LOWER(merchant)) > 0))
+        LIMIT 1`,
+    )
+      // ±3 days: wide enough for a bank posting lag, narrow enough that last
+      // week's posting of a weekly rule isn't mistaken for this one.
+      .bind(userId, rule.account_id, rule.type, rule.amount, businessDatePlus(-3), businessDatePlus(3),
+        rule.merchant, rule.merchant, rule.merchant)
+      .first<{ date: string; merchant: string }>()
+    if (twin) {
+      return c.json({
+        error: `${twin.merchant || 'A transaction'} for this amount is already in your ledger on ${twin.date}.`,
+        duplicate: true,
+      }, 409)
+    }
+  }
+
   // Only advance the schedule when the rule was actually due. Posting an early,
   // ad-hoc occurrence must not consume (skip) the upcoming scheduled one.
   const next =
@@ -3547,6 +3573,23 @@ wallet.patch('/recurring-transactions/:id', async (c) => {
   delete patch.amountChangedAt
   delete patch.previous_amount
   delete patch.amount_changed_at
+
+  // BUG-029: resuming starts from the next date that hasn't passed. Without
+  // this the sweep backfilled every occurrence missed while paused (seven
+  // weekly charges on one resume). An explicit nextDueDate wins.
+  if (b.paused === false && !('nextDueDate' in b)) {
+    const current = await c.env.DB.prepare(
+      'SELECT paused, next_due_date, frequency FROM recurring_transactions WHERE id = ? AND user_id = ?',
+    )
+      .bind(id, userId)
+      .first<{ paused: number; next_due_date: string; frequency: string }>()
+    if (current?.paused) {
+      const today = todayStr()
+      let next = current.next_due_date
+      for (let guard = 0; next < today && guard < 600; guard++) next = advanceDate(next, current.frequency)
+      if (next !== current.next_due_date) patch.nextDueDate = next
+    }
+  }
 
   let amountChanged = false
   if ('amount' in b) {
