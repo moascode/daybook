@@ -8,7 +8,7 @@ are wrong or made up, then the gaps in daily use.
 **Is this epic still worth doing?** Yes for the bugs. The features are each a
 separate call.
 
-**Order.** 1) BUG-018 to BUG-025. 2) FEAT-087, 088, 089. 3) FEAT-101, with
+**Order.** 1) BUG-018 to BUG-040, money figures and blocked tasks first. 2) FEAT-087, 088, 089. 3) FEAT-101, with
 FEAT-094. 4) FEAT-093 and FEAT-103. 5) FEAT-102 once BUG-023 is decided, and
 FEAT-104. 6) FEAT-091, 092. The rest in any order. Login rate limiting, also needed before
 calling the app production grade, stays in
@@ -20,8 +20,14 @@ FEAT-104. Those four features turn the list into a direction: one honest
 spending figure, pots, a monthly ritual that ends in a letter, and noticing
 what is missing.
 
-**Not reviewed.** Add and edit forms, CSV import, settle-up, a filled Inbox,
-dark mode, accessibility, large data volumes.
+**Third review, 2026-12-20.** Five agents used Wallet as real users: forms, CSV
+import, phone and dark mode, a couple sharing money, and a planner with 1,500
+transactions. Added BUG-026 to BUG-040 and FEAT-105 to FEAT-107. Items marked
+"checked in the code" were confirmed there; the rest were seen in a user test.
+Dark mode passed on every Wallet page.
+
+**Not reviewed.** Push and digest delivery, AI features with a key, account
+deletion, file download.
 
 ## Items
 
@@ -35,6 +41,21 @@ dark mode, accessibility, large data volumes.
 | [BUG-023](BUG-023-goals-count-whole-balance.md) | Bug | Goals treat the whole account balance as saved | Yes — needs an owner call: per-goal amounts require a schema change |
 | [BUG-024](BUG-024-refunds-count-as-income.md) | Bug | Refunds count as income | Yes — every refund inflates income and the savings rate |
 | [BUG-025](BUG-025-budget-projection-spreads-lump-bills.md) | Bug | Budget projection spreads one-off bills over the whole month | Yes — rent in a budgeted category makes the forecast wrong all month |
+| [BUG-026](BUG-026-csv-debit-credit-columns.md) | Bug | CSV import breaks on separate Debit and Credit columns | Yes — checked in the code; the most common bank export shape fails |
+| [BUG-027](BUG-027-card-statement-sign-and-payment.md) | Bug | Card statement import gets signs wrong and counts card payments twice | Yes — inflates income every month for anyone with a card |
+| [BUG-028](BUG-028-card-utilisation-abs.md) | Bug | Card usage uses the absolute balance, and card debt adds to total balance | Yes |
+| [BUG-029](BUG-029-recurring-resume-backposts.md) | Bug | Resuming a recurring rule posts every missed charge; Post now duplicates imported bills | Yes — checked in the code |
+| [BUG-030](BUG-030-full-ledger-link-broken.md) | Bug | Reports "Full ledger" opens an error page | Yes — one-line fix |
+| [BUG-031](BUG-031-bell-counts-income-as-bills.md) | Bug | Bell's "bills due soon" counts recurring income and names nothing | Yes |
+| [BUG-032](BUG-032-capture-rejects-refunds.md) | Bug | Phone capture rejects refunds and negative amounts | Yes |
+| [BUG-033](BUG-033-bulk-bar-offscreen.md) | Bug | Bulk action bar renders off-screen on long lists | Yes |
+| [BUG-034](BUG-034-phone-hides-page-actions.md) | Bug | Phone hides page actions with no replacement | Yes — checked in the code |
+| [BUG-035](BUG-035-phone-layout-overflow.md) | Bug | Budgets rows and Week rhythm overflow on phone | Yes |
+| [BUG-036](BUG-036-silent-filter-failure.md) | Bug | A failed fetch leaves a stale list with no error | Yes |
+| [BUG-037](BUG-037-partner-share-uncategorised.md) | Bug | A partner's share of shared spending is uncategorised and floods their ledger | Yes — the second user's analytics are meaningless |
+| [BUG-038](BUG-038-shared-notifications-and-badges.md) | Bug | Shared badge never clears and the bell is silent on counter-offers and payments | Yes |
+| [BUG-039](BUG-039-csv-junk-rows-imported.md) | Bug | CSV import pre-ticks failed, invalid-date and total rows | Yes |
+| [BUG-040](BUG-040-rules-skip-manual-entries.md) | Bug | Merchant rules don't apply to hand-entered transactions | Yes |
 | [FEAT-087](FEAT-087-reconcile-balance.md) | Feature | Reconcile an account to its real balance | Yes — the biggest gap; nothing catches drift |
 | [FEAT-088](FEAT-088-confirm-variable-bills.md) | Feature | Confirm variable recurring bills before posting | Yes |
 | [FEAT-089](FEAT-089-yearly-recurrence.md) | Feature | Yearly recurring bills | Yes — road tax and insurance cannot be entered |
@@ -53,3 +74,6 @@ dark mode, accessibility, large data volumes.
 | [FEAT-102](FEAT-102-pots-and-sinking-funds.md) | Feature | Pots: money set aside for goals and yearly bills | Needs decision — the schema-change option for BUG-023 |
 | [FEAT-103](FEAT-103-month-letter-and-year-review.md) | Feature | Month letter and year in review | Yes — no API spend; fix BUG-020/021/024 first |
 | [FEAT-104](FEAT-104-notice-whats-missing.md) | Feature | Notice what's missing | Yes — cheap rule checks, includes the unshipped capture silence detector |
+| [FEAT-105](FEAT-105-unsaved-changes-guard.md) | Feature | Warn before throwing away a typed transaction | Yes |
+| [FEAT-106](FEAT-106-composer-local-parse.md) | Feature | Composer understands dates, accounts and income without AI | Yes — the app must stay fully usable with no key |
+| [FEAT-107](FEAT-107-transactions-pagination.md) | Feature | Paginate transactions instead of fetching all | Yes — before history grows |
