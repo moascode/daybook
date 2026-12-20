@@ -1,5 +1,6 @@
 import Papa from 'papaparse'
 import { canonicalizeMerchantForDisplay } from '../../worker/lib/merchant.ts'
+import { isValidIsoDate } from '../../worker/lib/iso-date.ts'
 import { api } from '@/lib/api'
 
 // ── Types ───────────────────────────────────────────
@@ -12,9 +13,16 @@ export interface ParsedCSVResult {
 
 export interface ColumnMapping {
   date: string | null
+  /** The signed amount column, or the Debit (money out) column when `credit` is set. */
   amount: string | null
   merchant: string | null
   description: string | null
+  /** BUG-026: a separate Credit (money in) column; `amount` is then the Debit column. */
+  credit?: string | null
+  /** BUG-039: a Status column; failed or declined rows come in unticked. */
+  status?: string | null
+  /** BUG-027: card statements list charges as positive, so an unmarked positive amount is spending. */
+  invertSigns?: boolean
 }
 
 export interface ImportRow {
@@ -109,12 +117,26 @@ export interface ImportRow {
   ruleRemovedNote?: boolean
   /** The category this row had before the rule's chip was ticked, restored when unticked. */
   preRuleCategoryId?: string | null
+  /** BUG-039: why this row came in unticked (not a real date, a total line, a failed status). */
+  skipReason?: string
 }
 
 // ── Date patterns for auto-detection ────────────────
 
 const DATE_KEYWORDS = ['date', 'transaction date', 'trans date', 'posting date', 'value date', 'txn date']
 const AMOUNT_KEYWORDS = ['amount', 'sum', 'value', 'debit', 'credit', 'transaction amount']
+// BUG-026: separate money-out / money-in columns, matched on the whole header.
+const DEBIT_HEADER_RE = /^(debit|debits|withdrawals?|money out|paid out|dr)( amount)?( \(rm\)| \(myr\))?$/
+const CREDIT_HEADER_RE = /^(credit|credits|deposits?|money in|paid in|cr)( amount)?( \(rm\)| \(myr\))?$/
+const STATUS_HEADER_RE = /^(status|transaction status|txn status)$/
+// BUG-039: statement lines that are not transactions.
+// A date cell starting "Total" is a total line; a merchant cell must be the bare
+// label, so fuel narratives like "TOTAL MALAYSIA KL" still import.
+const TOTAL_IN_DATE_RE = /^\s*(grand\s+|sub\s*)?total\b/i
+const TOTAL_LABEL_RE = /^\s*(grand\s+|sub\s*)?total\s*:?\s*$|^\s*(opening|closing)\s+balance\b|^\s*balance\s+[bc]\/f\b|^\s*(brought|carried)\s+forward\b/i
+const FAILED_STATUS_RE = /fail|declin|reject|cancel|revers|void|unsuccessful/i
+/** How far down a file to look for the real header row when a bank adds a preamble. */
+const HEADER_SCAN_ROWS = 15
 // Identity terms must precede generic narrative terms so a CSV with both a Payee
 // and a Description column doesn't pick Description as merchant. The fallback
 // (no identity column at all) still uses Description, which is correct.
@@ -126,13 +148,13 @@ const DESCRIPTION_KEYWORDS = ['description', 'memo', 'note', 'remarks', 'remark'
 export function parseCSV(file: File, headerRow = true): Promise<ParsedCSVResult> {
   return new Promise((resolve) => {
     if (headerRow) {
-      Papa.parse<Record<string, string>>(file, {
-        header: true,
+      Papa.parse<string[]>(file, {
+        header: false,
         skipEmptyLines: true,
-        transformHeader: (header: string) => header.trim(),
         complete: (results) => {
           const errors = results.errors.map((e) => `Row ${e.row ?? '?'}: ${e.message}`)
-          resolve({ headers: results.meta.fields ?? [], rows: results.data, errors })
+          const { headers, rows, warnings } = rowsUnderHeader(results.data as string[][])
+          resolve({ headers, rows, errors: [...errors, ...warnings] })
         },
         error: (error: Error) => resolve({ headers: [], rows: [], errors: [error.message] }),
       })
@@ -161,6 +183,34 @@ export function parseCSV(file: File, headerRow = true): Promise<ParsedCSVResult>
   })
 }
 
+/**
+ * BUG-039: banks often put an account name or a date range above the real
+ * header. Take the first row (within HEADER_SCAN_ROWS) that has both a date and
+ * an amount column as the header, and everything below it as data. Falls back
+ * to the first row, which is what a plain header-mode parse did.
+ */
+export function rowsUnderHeader(allRows: string[][]): { headers: string[]; rows: Record<string, string>[]; warnings: string[] } {
+  if (allRows.length === 0) return { headers: [], rows: [], warnings: [] }
+  let at = allRows.slice(0, HEADER_SCAN_ROWS).findIndex((r) => {
+    const m = detectColumns(r.map((h) => (h ?? '').trim()))
+    return !!m.date && !!m.amount
+  })
+  if (at === -1) at = 0
+  const seen = new Map<string, number>()
+  const headers = allRows[at].map((h, i) => {
+    const base = (h ?? '').trim() || `Column ${i + 1}`
+    const n = (seen.get(base) ?? 0) + 1
+    seen.set(base, n)
+    return n === 1 ? base : `${base} (${n})`
+  })
+  const body = allRows.slice(at + 1)
+  const rows = body.map((r) => Object.fromEntries(headers.map((h, i) => [h, r[i] ?? ''])))
+  // What Papa's header mode reported as TooFewFields / TooManyFields.
+  const warnings = body.flatMap((r, i) =>
+    r.length === headers.length ? [] : [`Row ${i + 1}: expected ${headers.length} fields, found ${r.length}`])
+  return { headers, rows, warnings }
+}
+
 // ── Auto-detect column mapping ──────────────────────
 
 export function detectColumns(headers: string[]): ColumnMapping {
@@ -182,8 +232,18 @@ export function detectColumns(headers: string[]): ColumnMapping {
     }
   }
 
+  // BUG-026: a Debit column plus a Credit column is one signed amount split in two.
+  const debitIdx = lowerHeaders.findIndex((h) => DEBIT_HEADER_RE.test(h))
+  const creditIdx = lowerHeaders.findIndex((h) => CREDIT_HEADER_RE.test(h))
+  if (debitIdx !== -1 && creditIdx !== -1) {
+    mapping.amount = headers[debitIdx]
+    mapping.credit = headers[creditIdx]
+  }
+  const statusIdx = lowerHeaders.findIndex((h) => STATUS_HEADER_RE.test(h))
+  if (statusIdx !== -1) mapping.status = headers[statusIdx]
+
   // Find amount column
-  for (const keyword of AMOUNT_KEYWORDS) {
+  for (const keyword of mapping.amount ? [] : AMOUNT_KEYWORDS) {
     const idx = lowerHeaders.findIndex((h) => h === keyword || h.includes(keyword))
     if (idx !== -1) {
       mapping.amount = headers[idx]
@@ -468,8 +528,13 @@ export function parseDateToISO(dateStr: string): string {
 
 // ── Parse amount string to number ───────────────────
 
-export function parseAmount(amountStr: string): { amount: number; isNegative: boolean } {
+export function parseAmount(amountStr: string): { amount: number; isNegative: boolean; marker: 'CR' | 'DR' | null } {
   const trimmed = amountStr.trim()
+  // BUG-027: "816.32 CR" is money in to that account (a deposit, or a card
+  // payment or refund); "DR" is money out. The marker beats the sign.
+  // No \b: "50.00DR" has no word boundary between the digit and the D.
+  const markerMatch = trimmed.match(/(?<![A-Za-z])(CR|DR)\.?\s*$/i)
+  const marker = markerMatch ? (markerMatch[1].toUpperCase() as 'CR' | 'DR') : null
 
   // Sign can be leading (-12), trailing (12- — common in bank exports, B-14), or
   // parenthesised ((12)). Detect all three before stripping non-numeric chars.
@@ -494,12 +559,47 @@ export function parseAmount(amountStr: string): { amount: number; isNegative: bo
 
   const val = parseFloat(s)
   if (isNaN(val)) {
-    return { amount: 0, isNegative: false }
+    return { amount: 0, isNegative: false, marker: null }
   }
-  return { amount: Math.abs(val), isNegative }
+  return { amount: Math.abs(val), isNegative, marker }
 }
 
 // ── Build import rows from parsed CSV ───────────────
+
+/** One row's amount and direction, from a signed column or a Debit/Credit pair. */
+export function rowAmount(
+  amountRaw: string,
+  creditRaw: string,
+  mapping: Pick<ColumnMapping, 'credit' | 'invertSigns'>,
+): { amount: number; type: 'income' | 'expense' } {
+  if (mapping.credit) {
+    // BUG-026: Debit is money out, Credit is money in; a row normally fills one.
+    const net = parseAmount(creditRaw).amount - parseAmount(amountRaw).amount
+    return { amount: Math.round(Math.abs(net) * 100) / 100, type: net > 0 ? 'income' : 'expense' }
+  }
+  const { amount, isNegative, marker } = parseAmount(amountRaw)
+  if (marker) return { amount, type: marker === 'CR' ? 'income' : 'expense' }
+  const spending = mapping.invertSigns ? !isNegative : isNegative
+  return { amount, type: spending ? 'expense' : 'income' }
+}
+
+/** BUG-039: why a parsed row should come in unticked, or undefined for a normal row. */
+function skipReasonFor(
+  row: Record<string, string>,
+  date: string,
+  dateRaw: string,
+  merchantRaw: string,
+  descriptionRaw: string,
+  mapping: ColumnMapping,
+): string | undefined {
+  if (TOTAL_IN_DATE_RE.test(dateRaw) || [dateRaw, merchantRaw, descriptionRaw].some((v) => TOTAL_LABEL_RE.test(v))) {
+    return 'Looks like a total line'
+  }
+  if (!isValidIsoDate(date)) return `Not a valid date: ${dateRaw.trim()}`
+  const status = mapping.status ? (row[mapping.status] ?? '').trim() : ''
+  if (status && FAILED_STATUS_RE.test(status)) return `Status: ${status}`
+  return undefined
+}
 
 export async function buildImportRows(
   rows: Record<string, string>[],
@@ -523,13 +623,14 @@ export async function buildImportRows(
   for (const row of rows) {
     const dateRaw = row[mapping.date] ?? ''
     const amountRaw = row[mapping.amount] ?? ''
+    const creditRaw = mapping.credit ? (row[mapping.credit] ?? '') : ''
     const merchantRaw = mapping.merchant ? (row[mapping.merchant] ?? '') : ''
     const descriptionRaw = mapping.description ? (row[mapping.description] ?? '') : ''
 
-    if (!dateRaw || !amountRaw) continue
+    if (!dateRaw || (!amountRaw.trim() && !creditRaw.trim())) continue
 
     const date = parseDateToISO(dateRaw)
-    const { amount, isNegative } = parseAmount(amountRaw)
+    const { amount, type } = rowAmount(amountRaw, creditRaw, mapping)
 
     if (amount === 0) continue
 
@@ -539,7 +640,6 @@ export async function buildImportRows(
     // Hash is computed on the raw merchant text before canonicalization, so that
     // duplicate detection works correctly across re-imports (bank statements always
     // export the same raw narrative, not the cleaned version).
-    const type = isNegative ? 'expense' : 'income'
     const hash = await computeImportHash(date, amount, merchant)
 
     // If merchant came from a narrative column, split it: canonicalize for merchant,
@@ -567,12 +667,14 @@ export async function buildImportRows(
       included: true,
       originalRow: row,
       narrativeRaw,
+      skipReason: skipReasonFor(row, date, dateRaw, merchantRaw, descriptionRaw, mapping),
     })
   }
 
   // Second pass: check duplicates
   const { duplicateHashes, possibleDuplicates, pendingCaptureMatches } = await checkDuplicates(importRows)
   for (const importRow of importRows) {
+    if (importRow.skipReason) importRow.included = false
     if (duplicateHashes.has(importRow.importHash)) {
       importRow.isDuplicate = true
       importRow.included = false

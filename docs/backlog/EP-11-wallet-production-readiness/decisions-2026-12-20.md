@@ -66,3 +66,51 @@ and how to undo it.
 ### BUG-028 · Card form hint copy
 - For cards only, the hint "Starting balance — included in the computed balance" is replaced, not added to.
   Every other account type keeps the old text.
+
+### CI · main run for batch 1 (9233648)
+- Shard 8/10 of run 50618109428 hit the known `wrangler dev` crash: an empty `✘ [ERROR]`, then every test failing in about 740ms. The PR run of the same tree was 11/11 green. It was re-run once with `gh run rerun --failed`, as the runbook says.
+
+## Batch 2: import
+
+### BUG-026 · Detecting Debit and Credit columns
+- **Options:** a "two amount columns" mode the user switches on; detect the pair automatically and still let it be changed.
+- **Chose:** detect it automatically when one header is a money-out word (Debit, Withdrawal, Money out, DR) and another is a
+  money-in word (Credit, Deposit, Money in, CR). The whole header has to match. The map step gains a "Credit (money in)"
+  select, and the Amount label becomes "Debit (money out)" while a credit column is set. Each row's amount is credit minus
+  debit, so a row that fills both is netted.
+- **Undo:** clear the Credit select in the map step for one import, or revert `rowAmount`/`detectColumns` in `src/lib/csv.ts`.
+
+### BUG-027 · Card statement signs
+- **Options:** (a) flip signs automatically when the target is a card account; (b) a per-file "charges are positive" switch;
+  (c) a "flip all" button on the review page.
+- **Chose:** (b) plus the `CR`/`DR` markers. "CR" always means money in to that account, whether a bank deposit or a card
+  payment or refund. "DR" always means money out, and either marker beats the sign. The map step has the checkbox
+  "Card statement: charges are positive". When at least 80% of a file's unmarked rows (and at least 3) are positive, a hint
+  suggests ticking it. Nothing flips on its own. (a) is wrong for cards whose export already signs charges negative, and the
+  account is chosen only after rows are built.
+- **Double-counted card payments:** no new matcher. With the signs right, the card-side payment is income and the bank-side
+  payment is expense, which is the pair the existing "Link as transfer" candidate search already finds. It came up empty
+  only because both legs were expenses. The same goes for Touch n Go reloads. Whether to link automatically on import is a
+  feature question, left for FEAT-094.
+- **Undo:** revert `parseAmount`'s marker and `rowAmount` in `src/lib/csv.ts` and the checkbox in `ImportModal.tsx`.
+
+### BUG-039 · Junk rows
+- **Chose:** keep these rows visible but unticked, each with a badge saying why: "Looks like a total line",
+  "Not a valid date: 31/11/2026", "Status: Failed". They are not hidden. The user can still tick one, so a real row the
+  heuristic catches is never lost.
+  - Total lines: Total / Subtotal / Grand total / Opening or Closing balance / Balance b/f or c/f / Brought or Carried
+    forward, in the date, merchant or description column.
+  - Status: a column named Status, Transaction status or Txn status, matched against
+    fail/declin/reject/cancel/revers/void/unsuccessful. The map step has a Status select.
+  - Preamble: the header is the first row in the top 15 that has both a date and an amount column. Otherwise it is row 1,
+    as before.
+- A failed import's toast now adds the server's reason, for example "row 4: …".
+- **Undo:** revert `skipReasonFor`/`rowsUnderHeader` in `src/lib/csv.ts`.
+
+### Batch 2 · Fixes from the Opus review
+- `50.00DR` (no space) had no word boundary, so it lost its marker. The marker regex now uses `(?<![A-Za-z])`.
+- "TOTAL MALAYSIA KL", a fuel merchant, would have matched as a total line. Now a date cell that starts with "Total"
+  is flagged, but a merchant or description cell is flagged only when it is the bare label ("Total", "Total:").
+- The header-row search replaced Papa's header mode, which had reported ragged rows. The same row-length warnings
+  are now added back into the "N parsing warning(s)" count.
+- Toggling "First row is a header" keeps the card-statement checkbox.
