@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #316](https://github.com/moascode/daybook/pull/316)) · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
 
 # BUG-041 — The Uncategorised filter includes transfers
 
