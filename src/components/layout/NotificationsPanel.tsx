@@ -17,6 +17,8 @@ const ICONS: Record<string, typeof Bell> = {
   captures: Inbox,
   silence: WifiOff,
   claims: Users,
+  'counter-offers': Users,
+  payments: Wallet,
   invites: Users,
   bills: CalendarClock,
   budget: PieChart,

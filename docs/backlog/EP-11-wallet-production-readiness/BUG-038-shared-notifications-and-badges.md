@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #308](https://github.com/moascode/daybook/pull/308)) · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
 
 # BUG-038 — Shared badge never clears and the bell is silent on counter-offers and payments
 
@@ -12,4 +12,4 @@
 
 **Impact.** Confusing; overpay is money.
 
-**Still needed?** Yes.
+**Still needed?** No — shipped in [PR #308](https://github.com/moascode/daybook/pull/308). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).

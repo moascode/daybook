@@ -203,3 +203,70 @@ and how to undo it.
 - **Spec 88 fixture changed.** Its "income is excluded" test filed a RM5,000 salary under an expense category.
   Under BUG-024 that is a refund, so the test now files it under Salary, as a real salary would be.
 - **Composer:** a second submit is blocked while the refund category lookup is in flight.
+
+## Batch 4 — Shared (BUG-018, BUG-037, BUG-038)
+
+### BUG-018 / BUG-038 · What the Shared badge counts
+- **Options:** (a) keep the raw `status=pending` filter and only drop the caller's own share; (b) count what
+  actually waits on you.
+- **Chose (b).** The badge and the Overview line now count three things:
+  - claims against you in the derived `pending` state (not paid, not settled, not your own share);
+  - counter-offers on claims you made;
+  - payments to you awaiting confirmation.
+  The raw column was why a paid claim kept the badge lit: a claimed payment leaves the split `pending` on
+  purpose (§3). The Overview copy now reads "N items waiting for you: claims to review, counter-offers to
+  answer or payments to confirm", because the count is no longer only claims.
+- **Undo:** revert `src/lib/claim-badge.ts`.
+
+### BUG-038 · Bell notices
+- "Splits to review" now names who and how much ("kakon split RM50.00 with you."), and skips claims already
+  paid and waiting for confirmation.
+- Two new notices go to the person who must act:
+  - a counter-offer ("tumpa made a counter-offer: RM30.00 instead of RM80.00.");
+  - payments to confirm ("tumpa paid you RM50.00. Confirm it arrived.").
+  Both are `attention` items, so they count in the bell and go out in the morning push.
+- **Undo:** remove `counterOffers`/`paymentsToConfirm` from the morning list in `worker/lib/notifications.ts`.
+
+### BUG-038 · "You owe" after paying
+- The headline subtracts payments you have recorded that the other person hasn't confirmed yet (cash plus
+  netting), floored at 0. The netted part also comes off "Owed to you", since it cleared their debt too. A
+  caption shows the cash part: "RMx paid, waiting for confirmation". "Owed to you" is unchanged:
+  for the creditor, money isn't received until they confirm it.
+
+### BUG-038 · Review action and overpay
+- The unlabelled Review icon on a Balances tile is now a "Review payment" text button.
+- **Overpay:** the server already capped the payment at the net and said so in a notice after recording.
+  The dialog now caps the amount field as you type (at the net once the preview loads, else the balance) and
+  says "Up to RMx". POST /settlements is untouched.
+
+### BUG-037 · The partner's share was uncategorised
+- **Cause:** one settlement covering several categories (rent and groceries) wrote its expense leg with no
+  category, on purpose (§9.7: "no honest single category"). For the paying partner, every ringgit of shared
+  household spending therefore read as Uncategorised.
+- **Options:**
+  - (a) one expense leg per category. Exact, but a settlement row links exactly one leg
+    (`from_transaction_id`), and undo, confirm and the CAS compensation path all depend on that. Changing it
+    means reworking POST /settlements, which the run's hard limits forbid.
+  - (b) file the leg under the category carrying the most money.
+  - (c) leave it.
+- **Chose (b), ⚠️ owner call.** RM600 rent plus RM133 groceries now lands entirely in Bills. The smaller
+  category is under-counted in budgets, but nothing reads as Uncategorised. Exact per-category legs are a
+  follow-up if wanted.
+- **Payments tile:** rows that aren't your money (another person's spend on a shared account, your share RM0)
+  no longer count as payments or deposits.
+- **Not changed:** the merchant on those legs is still "Settlement", so it can top the merchants list.
+- **Undo:** restore the `set.size === 1` check in `categoryOf` (`worker/routes/settlements.ts`).
+
+### Batch 4 review fixes (Opus review)
+- The payments-to-confirm notice skips three-way chain hops. Those are confirmed through the chain card, not
+  the normal dialog, and the badge already left them out.
+- A mixed-category payment counts uncategorised money as a bucket of its own, so RM500 uncategorised plus
+  RM10 Groceries stays uncategorised rather than landing in Groceries.
+- The Settle Up field re-clamps when the preview loads, because netting or a date scope can make the payable
+  amount smaller than the gross default.
+- The Shared page refreshes the badge after every reload, so settling, confirming and undoing update it
+  straight away rather than at the next 60s poll.
+- A pure netting (no cash) notice reads "… settled up by netting. Confirm it." rather than "paid you RM0.00".
+- **Spec gap, logged:** the BUG-037 payments-tile change (skip rows where your share is RM0) has no e2e.
+  Reproducing it needs a shared-in account fixture the suite doesn't have. The change only skips rows that
+  add nothing to the totals.
