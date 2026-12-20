@@ -58,6 +58,7 @@ export function WalletPage() {
   const { addToast, removeToast } = useToastStore()
 
   const dataVersion = useWalletStore((s) => s.dataVersion)
+  const transactionsError = useWalletStore((s) => s.transactionsError)
   const [searchParams] = useSearchParams()
   const crud = useCrudModal<Transaction>()
   const [exportOpen, setExportOpen] = useState(false)
@@ -372,8 +373,9 @@ export function WalletPage() {
   }, [splitParam, txnParam, transactions])
 
   useEffect(() => {
-    // dataVersion: re-fetch when data changed out-of-band
-    loadTransactions({ ...filters, view: filters.view })
+    // dataVersion: re-fetch when data changed out-of-band. A failure is shown
+    // from the store's transactionsError (BUG-036), not swallowed.
+    loadTransactions({ ...filters, view: filters.view }).catch(() => {})
   }, [filters, loadTransactions, dataVersion])
 
   // Not the total-balance hero anymore (that lived in NetWorthBanner, dropped
@@ -869,6 +871,16 @@ export function WalletPage() {
 
       {/* Filter bar + summary — hidden until there's an account to work with
           (or a group: members can view shared transactions with no accounts). */}
+      {transactionsError && (
+        <div role="alert" data-testid="transactions-load-error" className="card mb-4 flex flex-wrap items-center gap-3 border-red-200 px-4 py-3 text-sm">
+          <span className="flex-1">
+            {transactionsError} The figures and list below are from the last successful load and may be out of date.
+          </span>
+          <Button size="sm" variant="secondary" onClick={() => { loadTransactions(filtersRef.current).catch(() => {}) }}>
+            Retry
+          </Button>
+        </div>
+      )}
       {(accounts.length > 0 || hasGroups) && (
       <>
       {/* Three stat cards reading off the filtered set — literal port of the
@@ -881,7 +893,7 @@ export function WalletPage() {
           longer has a "mode" to hide these for — it's just a set of checked
           row ids, communicated separately by the floating bulk-action bar
           below, so there's nothing to make room for up here. */}
-      <div className="grid g3 g-1-on-mobile mb-4">
+      <div className={cn('grid g3 g-1-on-mobile mb-4', transactionsError && 'opacity-50')} aria-hidden={transactionsError ? true : undefined}>
         <div className="card stat-card">
           <div className="stat-topline">
             <span className="stat-icon bg-pos-bg text-pos-fg">
@@ -1333,7 +1345,7 @@ export function WalletPage() {
         onOpenChange={(open) => { if (!open) setSplitTarget(null) }}
         transaction={splitTarget}
         currentUserId={currentUserId}
-        onSaved={() => { setSplitTarget(null); loadTransactions(filtersRef.current) }}
+        onSaved={() => { setSplitTarget(null); loadTransactions(filtersRef.current).catch(() => {}) }}
       />
 
       <ExportModal
@@ -1381,7 +1393,7 @@ export function WalletPage() {
         onSave={() => {
           setBulkSplitOpen(false)
           setSelectedIds(new Set())
-                loadTransactions(filtersRef.current)
+                loadTransactions(filtersRef.current).catch(() => {})
         }}
       />
     </div>

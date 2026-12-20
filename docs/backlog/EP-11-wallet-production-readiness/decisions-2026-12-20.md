@@ -350,3 +350,20 @@ Checked in the rendered page at 375px and 320px, light and dark (no `dark:` vari
 - **Undo:** drop `withRules` from `addTransaction` in `src/hooks/useWallet.ts`.
 - **Copy (BUG-029):** the resume toast used to say "the next run will catch up any missed charges"; it now
   says "charges missed while paused were skipped." Spec 103's catch-up test was inverted to match.
+
+## Batch 7 — Error states (BUG-036)
+
+### BUG-036 · A failed load says so
+- **Reproduced** on the code: the Transactions page's load effect had no `catch`, so a failed filter fetch
+  became an unhandled rejection. The old rows and the Money in / out / Net tiles stayed as if current.
+- **Fix in the shared loader:** `useWallet.loadTransactions` records `transactionsError` in the wallet store when
+  the latest load fails (a superseded request can't set it) and clears it on success. The Transactions page shows
+  an alert ("…may be out of date") with **Retry**, and dims the three figure tiles while it stands.
+  - **Options rejected:** clearing the list (it would read "no transactions", which is also false), or a toast
+    only (it disappears while the stale figures stay).
+- **Copy:** a network failure on a *read* no longer says "nothing was saved" (`api.ts`, GET only). The boot
+  screen's "Database Error" heading now reads "Can't reach Daybook" for a network failure and
+  "Couldn't load Daybook" otherwise.
+- **Scope:** only the shared transactions list. Dashboard, Reports and other pages already catch their own loads
+  and toast; they weren't in the repro.
+- **Undo:** revert the store field and the alert block in `WalletPage.tsx`.

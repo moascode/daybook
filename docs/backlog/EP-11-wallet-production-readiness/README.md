@@ -51,7 +51,7 @@ deletion, file download.
 | [BUG-033](BUG-033-bulk-bar-offscreen.md) | Bug | Bulk action bar renders off-screen on long lists | Shipped — [PR #309](https://github.com/moascode/daybook/pull/309) |
 | [BUG-034](BUG-034-phone-hides-page-actions.md) | Bug | Phone hides page actions with no replacement | Shipped — [PR #309](https://github.com/moascode/daybook/pull/309) |
 | [BUG-035](BUG-035-phone-layout-overflow.md) | Bug | Budgets rows and Week rhythm overflow on phone | Shipped — [PR #309](https://github.com/moascode/daybook/pull/309) |
-| [BUG-036](BUG-036-silent-filter-failure.md) | Bug | A failed fetch leaves a stale list with no error | Yes |
+| [BUG-036](BUG-036-silent-filter-failure.md) | Bug | A failed fetch leaves a stale list with no error | Shipped — [PR #311](https://github.com/moascode/daybook/pull/311) |
 | [BUG-037](BUG-037-partner-share-uncategorised.md) | Bug | A partner's share of shared spending is uncategorised and floods their ledger | Shipped — [PR #308](https://github.com/moascode/daybook/pull/308) |
 | [BUG-038](BUG-038-shared-notifications-and-badges.md) | Bug | Shared badge never clears and the bell is silent on counter-offers and payments | Shipped — [PR #308](https://github.com/moascode/daybook/pull/308) |
 | [BUG-039](BUG-039-csv-junk-rows-imported.md) | Bug | CSV import pre-ticks failed, invalid-date and total rows | Shipped — [PR #306](https://github.com/moascode/daybook/pull/306) |
