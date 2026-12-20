@@ -6,6 +6,7 @@ import { auth, requireAuth } from './routes/auth.ts'
 import { authSessions } from './routes/auth-sessions.ts'
 import { passkeys } from './routes/passkeys.ts'
 import { passkeyLogin } from './routes/passkey-login.ts'
+import { stepUp } from './routes/step-up.ts'
 import { tasks } from './routes/tasks.ts'
 import { habits } from './routes/habits.ts'
 import { settings } from './routes/settings.ts'
@@ -74,6 +75,7 @@ app.route('/api', auth)
 app.route('/api', authSessions)
 app.route('/api', passkeys)
 app.route('/api', passkeyLogin)
+app.route('/api', stepUp)
 
 // /assets/* (hashed Vite chunks) is normally served straight off Cloudflare's
 // asset pipeline without ever reaching this Worker — wrangler.toml's

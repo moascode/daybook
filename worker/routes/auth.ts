@@ -5,6 +5,7 @@ import { hashPassword, needsRehash, verifyPassword } from '../crypto.ts'
 import { createSession, destroySession, readSession } from '../session.ts'
 import { seedUserDefaults } from '../seed.ts'
 import { recordAuthEvent } from '../lib/auth-events.ts'
+import { requireRecentAuth } from '../lib/step-up.ts'
 
 export const auth = new Hono<AppEnv>()
 
@@ -183,7 +184,7 @@ auth.get('/auth/events', async (c) => {
 // session: a session cookie proves "this browser was logged in at some point",
 // not "the person at the keyboard knows the password". Without the re-check, an
 // unattended machine or a stolen cookie is enough to lock the real owner out.
-auth.post('/auth/change-password', async (c) => {
+auth.post('/auth/change-password', requireRecentAuth, async (c) => {
   const userId = await readSession(c)
   if (!userId) return c.json({ error: 'not authenticated' }, 401)
 

@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { AppEnv } from '../types.ts'
+import { stepUpRequired } from '../lib/step-up.ts'
 
 // Port of server/routes/settings.ts. Mounted behind requireAuth, so
 // `c.get('userId')` is always present — it replaces `req.session.userId!` and
@@ -41,6 +42,11 @@ settings.put('/settings/:key', async (c) => {
   const value = String(body?.value ?? '')
   const key = c.req.param('key')
   if (isInternalKey(key)) return c.json({ error: 'not a writable setting' }, 400)
+  // FEAT-081: the Anthropic key spends money; a hijacked session must not swap it.
+  if (key === 'anthropic_api_key') {
+    const refused = await stepUpRequired(c)
+    if (refused) return refused
+  }
 
   // The server version binds @value twice (once in VALUES, once in DO UPDATE).
   // Positional binding would mean passing the same value twice and keeping the

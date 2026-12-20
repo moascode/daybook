@@ -162,12 +162,12 @@ export async function createSession(
     c.env.DB
       .prepare(
         `INSERT INTO sessions (sid, sess, expire, user_id, created_at, last_seen_at, idle_expires_at,
-                               absolute_expires_at, auth_method, credential_id, device, country)
-         VALUES (?, '{}', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                               absolute_expires_at, auth_method, credential_id, device, country, step_up_at)
+         VALUES (?, '{}', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         await hashSid(sid), absolute, userId, now, now, now + IDLE_MS, absolute,
-        how.method, how.credentialId ?? null, deviceOf(c), country,
+        how.method, how.credentialId ?? null, deviceOf(c), country, now, // a fresh sign-in is itself a step-up (FEAT-081)
       ),
   ])
 

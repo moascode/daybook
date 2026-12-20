@@ -165,6 +165,7 @@ worker/
 │   ├── notifications.ts             ← the six digests, shared by the bell and push
 │   ├── rate-limit.ts                ← overRateLimit(), used by every metered route
 │   ├── passkey-challenge.ts         ← stateless HMAC-sealed WebAuthn challenge (current + previous SESSION_SECRET)
+│   ├── step-up.ts                   ← requireRecentAuth(5 min) over sessions.step_up_at (FEAT-081)
 │   ├── passkey-ceremony.ts          ← RP id/origin from the request host, challenge cookie, PASSKEY_LIMITER
 │   └── webpush.ts                   ← VAPID signing + push delivery (v3 P4)
 └── routes/
@@ -172,6 +173,7 @@ worker/
     ├── auth.ts                      ← signup/login/logout/me/change-password + requireAuth
     ├── auth-sessions.ts             ← /api/auth/sessions list, revoke one, revoke-all (opaque handles)
     ├── passkeys.ts                  ← /api/auth/passkeys list, register (options + verify), remove (own rows only)
+    ├── step-up.ts                   ← /api/auth/step-up/{options,verify}: passkey (or password if none) refreshes step_up_at
     ├── passkey-login.ts             ← /api/auth/passkey/login/{options,verify}, unauthenticated, per-IP limited
     ├── tasks.ts                     ← /api/tasks (incl. /tasks/:id/nudge, /tasks/nudged-today), /api/task-templates (auth)
     ├── settings.ts                  ← GET /api/settings, PUT /api/settings/:key (auth)

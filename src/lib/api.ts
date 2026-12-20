@@ -10,10 +10,12 @@ const BASE = '/api'
 
 class ApiError extends Error {
   readonly status: number
-  constructor(status: number, message: string) {
+  readonly code?: string
+  constructor(status: number, message: string, code?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.code = code
   }
 }
 
@@ -36,6 +38,16 @@ let onAccessExpired: (() => void) | null = null
 export function setAccessExpiredHandler(fn: (() => void) | null): void {
   onAccessExpired = fn
 }
+// FEAT-081: a guarded route answers 403 `step_up_required` once the session's
+// last re-authentication is older than five minutes. The app registers a handler
+// that shows the confirm prompt; true means re-authenticated, so the request is
+// retried once, transparently. The caller never sees the detour.
+export type StepUpMethod = 'passkey' | 'password'
+let onStepUp: ((method: StepUpMethod) => Promise<boolean>) | null = null
+export function setStepUpHandler(fn: ((method: StepUpMethod) => Promise<boolean>) | null): void {
+  onStepUp = fn
+}
+
 function accessExpired(): ApiError {
   onAccessExpired?.()
   return new ApiError(0, ACCESS_EXPIRED_MESSAGE)
@@ -44,7 +56,7 @@ function looksLikeHtml(res: Response): boolean {
   return (res.headers.get('content-type') ?? '').toLowerCase().includes('text/html')
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
   let res: Response
   try {
     res = await fetch(`${BASE}${path}`, {
@@ -90,15 +102,23 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     // C12's error middleware returns `{error: string}`; surface that message
     // when present, falling back to a generic one for non-JSON failures.
     let message = `API ${method} ${path} failed: ${res.status}`
+    let code: string | undefined
+    let method_: unknown
     try {
       const body: unknown = await res.json()
-      if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') {
-        message = body.error
+      if (body && typeof body === 'object') {
+        if ('error' in body && typeof body.error === 'string') message = body.error
+        if ('code' in body && typeof body.code === 'string') code = body.code
+        if ('method' in body) method_ = body.method
       }
     } catch {
       // response body wasn't JSON — keep the generic message
     }
-    throw new ApiError(res.status, message)
+    if (res.status === 403 && code === 'step_up_required' && onStepUp && !retried) {
+      if (await onStepUp(method_ === 'passkey' ? 'passkey' : 'password')) return request<T>(method, path, body, true)
+      throw new ApiError(403, 'Not confirmed, so nothing was changed.', code)
+    }
+    throw new ApiError(res.status, message, code)
   }
 
   if (res.status === 204) return undefined as T

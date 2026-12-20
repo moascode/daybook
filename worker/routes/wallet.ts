@@ -25,6 +25,7 @@ import { overRateLimit } from '../lib/rate-limit.ts'
 import { isValidIsoDate } from '../lib/iso-date.ts'
 import { insertTransactionStmt } from '../lib/insert-transaction.ts'
 import { CAPTURE_DATE_WINDOW_DAYS } from '../lib/duplicate-window.ts'
+import { requireRecentAuth } from '../lib/step-up.ts'
 import {
   suggestCategoriesWithAI,
   resolveMerchantsWithAI,
@@ -217,7 +218,7 @@ wallet.patch('/accounts/:id', async (c) => {
   return c.json(row)
 })
 
-wallet.delete('/accounts/:id', async (c) => {
+wallet.delete('/accounts/:id', requireRecentAuth, async (c) => {
   const userId = c.get('userId')
   const id = c.req.param('id')
 
@@ -805,7 +806,7 @@ wallet.get('/transactions', async (c) => {
 
 // Joined rows for export. Accepts the same filter params as GET /transactions
 // so the export respects the user's active filters.
-wallet.get('/transactions/export', async (c) => {
+wallet.get('/transactions/export', requireRecentAuth, async (c) => {
   const userId = c.get('userId')
   // §1.2: same view scoping as GET /transactions — the list view ("all") also
   // shows other members' transactions on shared-in accounts, so a hard

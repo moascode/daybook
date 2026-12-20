@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import { router } from './router'
-import { api, ApiError, setUnauthorizedHandler } from '@/lib/api'
+import { api, ApiError, setStepUpHandler, setUnauthorizedHandler } from '@/lib/api'
+import { StepUpModal } from '@/components/auth/StepUpModal'
+import { useStepUpStore } from '@/stores/step-up.store'
 import { useAppStore, type AuthUser } from '@/stores/app.store'
 import { useWalletStore } from '@/stores/wallet.store'
 import { useToastStore } from '@/stores/toast.store'
@@ -14,6 +16,7 @@ export default function App() {
     <>
       <AccessExpiredBanner />
       <AppContent />
+      <StepUpModal />
     </>
   )
 }
@@ -37,6 +40,12 @@ function AppContent() {
     })
     return () => setUnauthorizedHandler(null)
   }, [setDbReady, setUser])
+
+  // FEAT-081: a guarded action asks the person to re-confirm, then retries.
+  useEffect(() => {
+    setStepUpHandler((method) => useStepUpStore.getState().ask(method))
+    return () => setStepUpHandler(null)
+  }, [])
 
   // Boot: is there a session? Determines whether we show the app or AuthPage.
   useEffect(() => {

@@ -5,6 +5,7 @@ import { isoBase64URL } from '@simplewebauthn/server/helpers'
 import type { AppEnv } from '../types.ts'
 import { deviceOf, readSession } from '../session.ts'
 import { alertHighRisk, recordAuthEvent } from '../lib/auth-events.ts'
+import { requireRecentAuth } from '../lib/step-up.ts'
 import { issueChallenge, relyingParty, takeChallenge } from '../lib/passkey-ceremony.ts'
 
 // FEAT-080 — the caller's own passkeys: register, list, remove. Every query is
@@ -44,7 +45,7 @@ passkeys.get('/auth/passkeys', async (c) => {
   )
 })
 
-passkeys.post('/auth/passkeys/register/options', async (c) => {
+passkeys.post('/auth/passkeys/register/options', requireRecentAuth, async (c) => {
   const userId = await readSession(c)
   if (!userId) return c.json({ error: 'not authenticated' }, 401)
   const user = await c.env.DB.prepare('SELECT id, username FROM users WHERE id = ?')
@@ -78,7 +79,7 @@ passkeys.post('/auth/passkeys/register/options', async (c) => {
   return c.json(options)
 })
 
-passkeys.post('/auth/passkeys/register/verify', async (c) => {
+passkeys.post('/auth/passkeys/register/verify', requireRecentAuth, async (c) => {
   const userId = await readSession(c)
   if (!userId) return c.json({ error: 'not authenticated' }, 401)
 
@@ -130,7 +131,7 @@ passkeys.post('/auth/passkeys/register/verify', async (c) => {
   return c.json({ id: cred.id, name }, 201)
 })
 
-passkeys.delete('/auth/passkeys/:id', async (c) => {
+passkeys.delete('/auth/passkeys/:id', requireRecentAuth, async (c) => {
   const userId = await readSession(c)
   if (!userId) return c.json({ error: 'not authenticated' }, 401)
   const id = c.req.param('id')

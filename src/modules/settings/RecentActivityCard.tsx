@@ -17,6 +17,8 @@ const LABELS: Record<string, string> = {
   capture_token_minted: 'Capture token created',
   passkey_added: 'Passkey added',
   passkey_removed: 'Passkey removed',
+  step_up: 'Identity re-confirmed',
+  step_up_failed: 'Re-confirmation failed',
   session_revoked: 'Session revoked',
   signed_out_everywhere: 'Signed out everywhere',
 }

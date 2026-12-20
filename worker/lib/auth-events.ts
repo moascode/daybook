@@ -14,6 +14,8 @@ export type AuthEventType =
   | 'signed_out_everywhere'
   | 'passkey_added'
   | 'passkey_removed'
+  | 'step_up'
+  | 'step_up_failed'
 
 export const RETENTION_MS = 365 * 24 * 60 * 60 * 1000 // 12 months
 

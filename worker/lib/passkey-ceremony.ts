@@ -76,7 +76,7 @@ export async function purgeConsumedChallenges(env: Env): Promise<void> {
  * CF-Connecting-IP at the edge, so it cannot be spoofed in production. Fails
  * open if the binding is down, as the login limiter does, but loudly in the log.
  */
-export async function passkeyLimited(c: Context<AppEnv>, route: 'options' | 'verify'): Promise<Response | null> {
+export async function passkeyLimited(c: Context<AppEnv>, route: 'options' | 'verify' | 'step-up-options' | 'step-up'): Promise<Response | null> {
   const ip = c.req.header('cf-connecting-ip') ?? 'unknown'
   let success = true
   try {

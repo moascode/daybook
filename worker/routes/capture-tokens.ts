@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { AppEnv } from '../types.ts'
 import { recordAuthEvent, alertHighRisk } from '../lib/auth-events.ts'
+import { requireRecentAuth } from '../lib/step-up.ts'
 import { mintToken, hashToken, SCOPE_CAPTURE_WRITE } from '../lib/capture-token.ts'
 
 // Management of capture tokens, by the *logged-in owner* — mounted on
@@ -16,7 +17,7 @@ const MAX_EXPIRY_DAYS = 365
 // The plaintext token is returned EXACTLY here, exactly once. It is not stored,
 // so it can never be shown again — the UI says so, and a lost token is replaced
 // by revoking and creating another.
-captureTokens.post('/capture-tokens', async (c) => {
+captureTokens.post('/capture-tokens', requireRecentAuth, async (c) => {
   const body = await c.req.json().catch(() => ({}) as Record<string, unknown>)
   const label = String(body?.label ?? '').trim().slice(0, MAX_LABEL)
   if (!label) return c.json({ error: 'a device name is required' }, 400)

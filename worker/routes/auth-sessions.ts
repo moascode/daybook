@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import type { AppEnv } from '../types.ts'
 import { clearSessionCookie, currentSessionKey, readSession, sessionSecret } from '../session.ts'
+import { requireRecentAuth } from '../lib/step-up.ts'
 import { recordAuthEvent } from '../lib/auth-events.ts'
 
 // FEAT-078 — the caller's own sessions. Every query is scoped by the session's
@@ -55,7 +56,7 @@ authSessions.get('/auth/sessions', async (c) => {
   )
 })
 
-authSessions.post('/auth/sessions/revoke-all', async (c) => {
+authSessions.post('/auth/sessions/revoke-all', requireRecentAuth, async (c) => {
   const userId = await readSession(c)
   if (!userId) return c.json({ error: 'not authenticated' }, 401)
   await c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run()

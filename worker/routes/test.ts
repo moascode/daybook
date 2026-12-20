@@ -67,10 +67,10 @@ test.post('/test/age-session', async (c) => {
   const userId = await readSession(c)
   if (!userId) return c.json({ error: 'not authenticated' }, 401)
   const b = await c.req.json<{ field?: string }>().catch(() => ({}) as { field?: string })
-  const col = { last_seen: 'last_seen_at', idle: 'idle_expires_at', absolute: 'absolute_expires_at' }[b.field ?? '']
-  if (!col) return c.json({ error: 'field must be last_seen, idle or absolute' }, 400)
+  const col = { last_seen: 'last_seen_at', idle: 'idle_expires_at', absolute: 'absolute_expires_at', step_up: 'step_up_at' }[b.field ?? '']
+  if (!col) return c.json({ error: 'field must be last_seen, idle, absolute or step_up' }, 400)
   // last_seen goes 2h back (past the hourly touch); expiries go 1s into the past.
-  const ts = Date.now() - (col === 'last_seen_at' ? 2 * 3600_000 : 1000)
+  const ts = Date.now() - (col === 'last_seen_at' ? 2 * 3600_000 : col === 'step_up_at' ? 6 * 60_000 : 1000)
   await c.env.DB.prepare(`UPDATE sessions SET ${col} = ? WHERE user_id = ?`).bind(ts, userId).run()
   return c.json({ status: 'aged' })
 })
