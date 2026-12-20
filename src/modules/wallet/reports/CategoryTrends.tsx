@@ -9,10 +9,12 @@ interface CategoryTrendsProps {
   onMeasureChange: (measure: TrendMeasure) => void
   windowLabel: string
   monthCount: number
+  /** The anchor month's name (BUG-021), heading the column that used to say "This month". */
+  anchorName: string
 }
 
 const ROW_COLUMNS = '180px 1fr 100px 100px 100px'
-export function CategoryTrends({ hasEnoughHistory, rows, measure, onMeasureChange, windowLabel, monthCount }: CategoryTrendsProps) {
+export function CategoryTrends({ hasEnoughHistory, rows, measure, onMeasureChange, windowLabel, monthCount, anchorName }: CategoryTrendsProps) {
   const isMobile = useIsMobile()
   const rowColumns = isMobile ? 'minmax(0,1fr) auto auto' : ROW_COLUMNS
   return (
@@ -33,7 +35,7 @@ export function CategoryTrends({ hasEnoughHistory, rows, measure, onMeasureChang
       ) : (
         <>
           <div className="lhead" style={{ gridTemplateColumns: ROW_COLUMNS }}>
-            <span>Category</span><span>{monthCount}-month shape</span><span className="num">Average</span><span className="num">This month</span><span className="num">Change</span>
+            <span>Category</span><span>{monthCount}-month shape</span><span className="num">Average</span><span className="num">{anchorName}</span><span className="num">Change</span>
           </div>
           {rows.map((row) => (
             <div className="lrow" style={{ gridTemplateColumns: rowColumns }} key={row.key} data-testid="category-trend-row">

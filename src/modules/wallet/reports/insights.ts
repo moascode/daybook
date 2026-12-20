@@ -17,7 +17,7 @@
  */
 import { parseISO, format } from 'date-fns'
 import { monthKey, shiftMonth } from '@/modules/wallet/dashboard/insights'
-import { countableAmount } from '@/hooks/useWallet'
+import { countableAmount, spendAmount } from '@/hooks/useWallet'
 import { accountBalanceAsOf } from '@/modules/wallet/accounts/insights'
 import { formatMYR } from '@/lib/utils'
 import type { Transaction, Category, Account } from '@/types/wallet.types'
@@ -45,6 +45,23 @@ export function earliestMonth(txns: Transaction[]): string | null {
     if (earliest === null || m < earliest) earliest = m
   }
   return earliest
+}
+
+/** "November" — the anchor month's name, used where the page once said "this month" (BUG-021). */
+export function monthName(month: string): string {
+  return format(parseISO(`${month}-01`), 'MMMM')
+}
+
+/**
+ * BUG-021: true when tracking began part-way through the first month (its
+ * earliest transaction falls after day 7), so that month's totals are partial
+ * and must not seed a trend. A week of slack keeps a month whose first
+ * transaction simply came a few days in.
+ */
+export function startsPartWay(txns: Transaction[]): boolean {
+  let earliest: string | null = null
+  for (const t of txns) if (earliest === null || t.date < earliest) earliest = t.date
+  return earliest !== null && Number(earliest.slice(8, 10)) > 7
 }
 
 /**
@@ -99,9 +116,9 @@ export function monthlyTotals(txns: Transaction[]): MonthlyTotals {
   for (const t of txns) {
     if (t.type === 'transfer') continue
     const m = monthKey(t.date)
-    const amt = countableAmount(t)
-    const target = t.type === 'income' ? income : expense
-    target.set(m, (target.get(m) ?? 0) + amt)
+    // BUG-024: a refund lowers that month's spending, never adds to income.
+    if (!t.isRefund && t.type === 'income') income.set(m, (income.get(m) ?? 0) + countableAmount(t))
+    else expense.set(m, (expense.get(m) ?? 0) + spendAmount(t))
   }
   return { income, expense }
 }
@@ -616,7 +633,7 @@ export function categoryLabelInfo(key: string, categories: Category[]): Category
 export function categorySpendByMonthMap(txns: Transaction[], categories: Category[]): Map<string, Map<string, number>> {
   const result = new Map<string, Map<string, number>>()
   for (const t of txns) {
-    if (t.type !== 'expense') continue
+    if (t.type !== 'expense' && !t.isRefund) continue // BUG-024: refunds net in
     const key = categoryLabelKeyFor(t.categoryId, categories)
     const month = monthKey(t.date)
     let byMonth = result.get(key)
@@ -624,7 +641,7 @@ export function categorySpendByMonthMap(txns: Transaction[], categories: Categor
       byMonth = new Map()
       result.set(key, byMonth)
     }
-    byMonth.set(month, (byMonth.get(month) ?? 0) + countableAmount(t))
+    byMonth.set(month, (byMonth.get(month) ?? 0) + spendAmount(t))
   }
   return result
 }

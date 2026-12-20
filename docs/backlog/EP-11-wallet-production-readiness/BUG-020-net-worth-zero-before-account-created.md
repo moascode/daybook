@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #307](https://github.com/moascode/daybook/pull/307)) · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
 
 # BUG-020 — Net worth history is zero before an account's creation date
 
@@ -16,4 +16,4 @@
 
 **Impact.** Money figure.
 
-**Still needed?** Yes — hits anyone who imports older statements into a new account.
+**Still needed?** No — shipped in [PR #307](https://github.com/moascode/daybook/pull/307). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).

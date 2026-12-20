@@ -13,7 +13,33 @@ import { api } from '@/lib/api'
 import { useAppStore } from '@/stores/app.store'
 import type { Account, Category, TransactionType } from '@/types/wallet.types'
 import type { TransactionFormData } from '@/modules/wallet/TransactionForm'
-import { parseComposerInput } from './parseComposerInput'
+import { parseComposerInput, type ComposerDraft } from './parseComposerInput'
+import { suggestCategories } from '@/lib/merchantSuggestions'
+import { useToastStore } from '@/stores/toast.store'
+
+const REFUND_RE = /\brefund\b/i
+
+/**
+ * BUG-024: "refund 300 shopee" is money back, not income. File it under the
+ * expense category this merchant is usually spent in, so it nets against that
+ * spending. With no known category the draft stays plain income, and says so.
+ */
+async function withRefundCategory(draft: ComposerDraft): Promise<ComposerPreviewDraft> {
+  try {
+    const [hit] = draft.merchant ? await suggestCategories([draft.merchant]) : []
+    if (hit?.categoryType === 'expense') return { ...draft, categoryId: hit.categoryId }
+    useToastStore.getState().addToast({
+      message: 'No usual category for this merchant, so this refund will count as income. Choose Edit to pick the category it was spent in.',
+      duration: 5000,
+    })
+  } catch {
+    useToastStore.getState().addToast({
+      message: "Couldn't look up this merchant's category — choose one under Edit to count this as a refund.",
+      duration: 5000,
+    })
+  }
+  return draft
+}
 import { ComposerPreview, type ComposerPreviewDraft } from './ComposerPreview'
 
 export interface ComposerProps {
@@ -136,7 +162,10 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
     const draft = parseComposerInput(trimmed, accounts, activeAccountId)
     if (draft) {
       setText('')
-      setPreviewDraft(draft)
+      if (draft.type !== 'income' || !REFUND_RE.test(trimmed)) { setPreviewDraft(draft); return }
+      // Block a second submit while the category lookup is in flight, so it can't overwrite a newer preview.
+      submittingRef.current = true
+      try { setPreviewDraft(await withRefundCategory(draft)) } finally { submittingRef.current = false }
       return
     }
 

@@ -56,6 +56,9 @@ export function GoalFormModal({
           value={form.accountId}
           onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value }))}
         />
+        <p className="-mt-1 text-xs text-fg-subtle" data-testid="goal-account-hint">
+          Goals on the same account share its balance, earliest target date first.
+        </p>
         <Input
           label="Target date"
           id="goal-target-date"

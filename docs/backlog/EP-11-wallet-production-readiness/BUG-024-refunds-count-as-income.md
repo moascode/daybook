@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #307](https://github.com/moascode/daybook/pull/307)) · **Filed:** 2026-12-19 · **Epic:** [EP-11](README.md)
 
 # BUG-024 — Refunds count as income
 
@@ -15,4 +15,4 @@
 
 **Impact.** Money figure.
 
-**Still needed?** Yes — every refund inflates income and the savings rate.
+**Still needed?** No — shipped in [PR #307](https://github.com/moascode/daybook/pull/307). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).

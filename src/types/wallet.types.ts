@@ -51,6 +51,9 @@ export interface Transaction {
   // A real expense that moved no money: a debt discharged by netting rather than
   // by cash. Counts as spending everywhere EXCEPT the account balance.
   isNonCash: boolean
+  // BUG-024: income filed under an expense category. It lowers that category's
+  // spending and is never income. Optional: write echoes may not carry it.
+  isRefund?: boolean
 }
 
 export interface Category {

@@ -146,10 +146,12 @@ export function TransactionForm({
   }
 
   // Filter categories based on transaction type
+  // BUG-024: income may take an expense category — that records a refund,
+  // which lowers the category's spending instead of counting as income.
   const filteredCategories = categories.filter((c) => {
     if (form.type === 'transfer') return false
     if (c.type === 'both') return true
-    return c.type === form.type
+    return c.type === form.type || (form.type === 'income' && c.type === 'expense')
   })
 
   // Account options for select
@@ -167,7 +169,7 @@ export function TransactionForm({
     { value: '', label: 'No category' },
     ...filteredCategories.map((c) => ({
       value: c.id,
-      label: c.name,
+      label: form.type === 'income' && c.type === 'expense' ? `Refund · ${c.name}` : c.name,
     })),
   ]
 

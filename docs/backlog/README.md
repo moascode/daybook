@@ -169,12 +169,12 @@ files.
 |---|---|---|---|
 | [BUG-018](EP-11-wallet-production-readiness/BUG-018-own-share-counted-as-claim.md) | Bug | Your own share of a split counts as a claim to review | Yes — verified; the payer is told to review claims that do not exist |
 | [BUG-019](EP-11-wallet-production-readiness/BUG-019-split-rules-card-is-sample-data.md) | Bug | Shared "Split rules" card shows hardcoded sample data | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |
-| [BUG-020](EP-11-wallet-production-readiness/BUG-020-net-worth-zero-before-account-created.md) | Bug | Net worth history is zero before an account's creation date | Yes — hits anyone who imports older statements into a new account |
-| [BUG-021](EP-11-wallet-production-readiness/BUG-021-reports-this-month-and-partial-baseline.md) | Bug | Reports calls last month "this month" and trends from a partial first month | Yes — both sentences are wrong on screen |
+| [BUG-020](EP-11-wallet-production-readiness/BUG-020-net-worth-zero-before-account-created.md) | Bug | Net worth history is zero before an account's creation date | Shipped — [PR #307](https://github.com/moascode/daybook/pull/307) |
+| [BUG-021](EP-11-wallet-production-readiness/BUG-021-reports-this-month-and-partial-baseline.md) | Bug | Reports calls last month "this month" and trends from a partial first month | Shipped — [PR #307](https://github.com/moascode/daybook/pull/307) |
 | [BUG-022](EP-11-wallet-production-readiness/BUG-022-budget-percent-capped.md) | Bug | Budgets says "100% through the money" when overspent | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |
-| [BUG-023](EP-11-wallet-production-readiness/BUG-023-goals-count-whole-balance.md) | Bug | Goals treat the whole account balance as saved | Yes — needs an owner call: per-goal amounts require a schema change |
-| [BUG-024](EP-11-wallet-production-readiness/BUG-024-refunds-count-as-income.md) | Bug | Refunds count as income | Yes — every refund inflates income and the savings rate |
-| [BUG-025](EP-11-wallet-production-readiness/BUG-025-budget-projection-spreads-lump-bills.md) | Bug | Budget projection spreads one-off bills over the whole month | Yes — rent in a budgeted category makes the forecast wrong all month |
+| [BUG-023](EP-11-wallet-production-readiness/BUG-023-goals-count-whole-balance.md) | Bug | Goals treat the whole account balance as saved | Shipped — [PR #307](https://github.com/moascode/daybook/pull/307) |
+| [BUG-024](EP-11-wallet-production-readiness/BUG-024-refunds-count-as-income.md) | Bug | Refunds count as income | Shipped — [PR #307](https://github.com/moascode/daybook/pull/307) |
+| [BUG-025](EP-11-wallet-production-readiness/BUG-025-budget-projection-spreads-lump-bills.md) | Bug | Budget projection spreads one-off bills over the whole month | Shipped — [PR #307](https://github.com/moascode/daybook/pull/307) |
 | [BUG-026](EP-11-wallet-production-readiness/BUG-026-csv-debit-credit-columns.md) | Bug | CSV import breaks on separate Debit and Credit columns | Shipped — [PR #306](https://github.com/moascode/daybook/pull/306) |
 | [BUG-027](EP-11-wallet-production-readiness/BUG-027-card-statement-sign-and-payment.md) | Bug | Card statement import gets signs wrong and counts card payments twice | Shipped — [PR #306](https://github.com/moascode/daybook/pull/306) |
 | [BUG-028](EP-11-wallet-production-readiness/BUG-028-card-utilisation-abs.md) | Bug | Card usage uses the absolute balance, and card debt adds to total balance | Shipped — [PR #305](https://github.com/moascode/daybook/pull/305) |

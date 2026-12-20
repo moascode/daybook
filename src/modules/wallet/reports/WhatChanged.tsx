@@ -5,11 +5,13 @@ interface WhatChangedProps {
   rows: WhatChangedRow[]
   net: number
   explainsMostLabel: string | null
+  /** The anchor month's name (BUG-021): the figures are last month's, not "this month". */
+  anchorName: string
 }
 
 const MAX_BAR_PERCENT = 45
 
-export function WhatChanged({ hasEnoughHistory, rows, net, explainsMostLabel }: WhatChangedProps) {
+export function WhatChanged({ hasEnoughHistory, rows, net, explainsMostLabel, anchorName }: WhatChangedProps) {
   const maxAbsDelta = Math.max(1, ...rows.map((r) => Math.abs(r.delta)))
 
   return (
@@ -17,14 +19,14 @@ export function WhatChanged({ hasEnoughHistory, rows, net, explainsMostLabel }: 
       <div className="card-head">
         <div>
           <div className="card-title">What changed</div>
-          <div className="card-sub">This month against your 12-month average</div>
+          <div className="card-sub">{anchorName} against your 12-month average</div>
         </div>
       </div>
 
       {!hasEnoughHistory ? (
         <p style={{ fontSize: 'var(--t-sm)', color: 'rgb(var(--fg-subtle))' }}>Needs 3 months of history</p>
       ) : rows.length === 0 ? (
-        <p style={{ fontSize: 'var(--t-sm)', color: 'rgb(var(--fg-subtle))' }}>This month was in line with your average.</p>
+        <p style={{ fontSize: 'var(--t-sm)', color: 'rgb(var(--fg-subtle))' }}>{anchorName} was in line with your average.</p>
       ) : (
         <>
           {rows.map((row) => {

@@ -14,7 +14,7 @@ import {
 import {
   canWriteAccount,
   coGroupUserIds,
-  EFFECTIVE_AMOUNT_SQL,
+  EFFECTIVE_AMOUNT_SQL, SPEND_ROWS_SQL, SPEND_SIGN_SQL,
   isGroupMember,
   visibleAccountIds,
   writableAccountIds,
@@ -794,7 +794,11 @@ wallet.get('/transactions', async (c) => {
                 AND ts.status != 'rejected'
                 AND ts.user_id != transactions.user_id
             ) THEN 1 ELSE 0 END AS has_splits,
-       ${EFFECTIVE_AMOUNT_SQL('transactions')} AS effective_amount
+       ${EFFECTIVE_AMOUNT_SQL('transactions')} AS effective_amount,
+       -- BUG-024: income filed under an expense category is a refund.
+       CASE WHEN transactions.type = 'income' AND EXISTS (
+              SELECT 1 FROM categories rc WHERE rc.id = transactions.category_id AND rc.type = 'expense'
+            ) THEN 1 ELSE 0 END AS is_refund
      FROM transactions ${where} ORDER BY date DESC, created_at DESC`,
   )
     .bind(userId, ...binds)
@@ -3097,10 +3101,10 @@ wallet.get('/budgets/spending', async (c) => {
     }
     const { results } = await c.env.DB.prepare(
       `SELECT t.category_id AS categoryId,
-              SUM(${EFFECTIVE_AMOUNT_SQL('t')}) AS spent
+              MAX(0, SUM((${EFFECTIVE_AMOUNT_SQL('t')}) * ${SPEND_SIGN_SQL('t')})) AS spent
        FROM transactions t
        WHERE t.user_id = ?
-         AND t.type = 'expense'
+         AND ${SPEND_ROWS_SQL('t')}
          AND t.is_balance_only = 0
          AND t.category_id IS NOT NULL
          AND t.date >= ? AND t.date <= ?
@@ -3123,10 +3127,10 @@ wallet.get('/budgets/spending', async (c) => {
   // transaction list and the dashboard. Balance-only legs never count.
   const { results } = await c.env.DB.prepare(
     `SELECT t.category_id AS categoryId,
-            SUM(${EFFECTIVE_AMOUNT_SQL('t')}) AS spent
+            MAX(0, SUM((${EFFECTIVE_AMOUNT_SQL('t')}) * ${SPEND_SIGN_SQL('t')})) AS spent
      FROM transactions t
      WHERE t.user_id = ?
-       AND t.type = 'expense'
+       AND ${SPEND_ROWS_SQL('t')}
        AND t.is_balance_only = 0
        AND t.category_id IS NOT NULL
        AND t.date LIKE ?
@@ -3165,10 +3169,10 @@ wallet.get('/budgets/spending-history', async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT strftime('%Y-%m', t.date) AS month,
             t.category_id AS categoryId,
-            SUM(${EFFECTIVE_AMOUNT_SQL('t')}) AS spent
+            MAX(0, SUM((${EFFECTIVE_AMOUNT_SQL('t')}) * ${SPEND_SIGN_SQL('t')})) AS spent
      FROM transactions t
      WHERE t.user_id = ?
-       AND t.type = 'expense'
+       AND ${SPEND_ROWS_SQL('t')}
        AND t.is_balance_only = 0
        AND t.category_id IS NOT NULL
        AND t.date >= ? AND t.date < ?

@@ -66,13 +66,27 @@ function sumNetAfter(flows: GoalFlow[], accountId: string, month: string): numbe
 }
 
 /**
- * A goal's "saved" figure is its linked account's balance, clamped to
- * [0, target] (spec: "What the data model already gives us"). `balances` is
- * the `GET /accounts/balances` shape — `Record<accountId, balance>`.
+ * A goal's "saved" figure: its share of the linked account's balance, clamped
+ * to [0, target]. BUG-023: goals on the same account split one balance in
+ * priority order — earliest target date first (undated last), then oldest —
+ * so two goals never count the same ringgit. `balances` is the
+ * `GET /accounts/balances` shape — `Record<accountId, balance>`.
  */
-export function goalSaved(goal: Goal, balances: Record<string, number>): number {
-  const balance = balances[goal.accountId] ?? 0
-  return Math.min(Math.max(balance, 0), goal.targetAmount)
+export function goalSaved(goal: Goal, goals: Goal[], balances: Record<string, number>): number {
+  let remaining = Math.max(balances[goal.accountId] ?? 0, 0)
+  for (const g of goalsByPriority(goals.filter((x) => x.accountId === goal.accountId))) {
+    const share = Math.min(remaining, g.targetAmount)
+    if (g.id === goal.id) return share
+    remaining -= share
+  }
+  return Math.min(remaining, goal.targetAmount)
+}
+
+function goalsByPriority(goals: Goal[]): Goal[] {
+  return [...goals].sort((a, b) =>
+    (a.targetDate ?? '9999-12-31').localeCompare(b.targetDate ?? '9999-12-31')
+    || a.createdAt.localeCompare(b.createdAt)
+    || a.id.localeCompare(b.id))
 }
 
 /**
@@ -210,8 +224,7 @@ export interface SavedHistoryPoint {
  * currently over target): balance at the end of month m = current balance −
  * sum of net inflow for every month strictly after m, which includes any
  * future-dated flow beyond today, not just months up to "today". Each
- * resulting point is clamped to [0, target] once, then summed — matching the
- * band's "no de-duplication" rule for a shared linked account.
+ * month's balances are then split across goals exactly as `goalSaved` does.
  */
 export function savedHistory(
   goals: Goal[],
@@ -226,14 +239,11 @@ export function savedHistory(
   const months: string[] = []
   for (let m = fromMonth; m <= currentMonth; m = shiftMonth(m, 1)) months.push(m)
 
+  const accountIds = [...new Set(goals.map((g) => g.accountId))]
   return months.map((month) => {
-    let total = 0
-    for (const goal of goals) {
-      const rawBalance = balances[goal.accountId] ?? 0
-      const afterSum = sumNetAfter(flows, goal.accountId, month)
-      const savedAtMonth = rawBalance - afterSum
-      total += Math.min(Math.max(savedAtMonth, 0), goal.targetAmount)
-    }
+    const atMonth = Object.fromEntries(accountIds.map((id) => [id, (balances[id] ?? 0) - sumNetAfter(flows, id, month)]))
+    // BUG-023: the same priority split as `goalSaved`, so the chart's last point matches the band.
+    const total = goals.reduce((sum, goal) => sum + goalSaved(goal, goals, atMonth), 0)
     return { month, total }
   })
 }
