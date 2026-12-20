@@ -214,6 +214,41 @@ test('an enrolment-only session is refused everywhere but passkey registration, 
   await u.ctx.close()
 })
 
+test('an enrolment-only session is refused on EVERY route outside the allow-list', async ({ browser }) => {
+  const u = await userWithCodes(browser)
+  // The route list comes from the app itself (test-gated), read with the full session.
+  const list = await u.page.request.get('/api/test/routes')
+  expect(list.status()).toBe(200)
+  const ALLOWED = new Set(['GET /api/auth/me', 'POST /api/auth/logout', 'POST /api/auth/passkeys/register/options', 'POST /api/auth/passkeys/register/verify'])
+  const PUBLIC = new Set([
+    'POST /api/auth/signup', 'POST /api/auth/login', 'POST /api/auth/passkey/login/options',
+    'POST /api/auth/passkey/login/verify', 'POST /api/auth/recovery-codes/redeem',
+  ])
+  const routes = ((await list.json()) as { method: string; path: string }[]).filter(
+    (r) =>
+      r.path.startsWith('/api/') &&
+      !/^\/api\/(test|capture)\//.test(r.path) &&
+      r.path !== '/api/health' &&
+      !ALLOWED.has(`${r.method} ${r.path}`) &&
+      !PUBLIC.has(`${r.method} ${r.path}`),
+  )
+  expect(routes.length).toBeGreaterThan(50)
+
+  const s = await stranger(browser)
+  expect((await redeem(s.page, u.codes[0])).status()).toBe(200)
+  const holes: string[] = []
+  for (const r of routes) {
+    const url = r.path.replace(/:[A-Za-z]+(\{[^}]*\})?\??/g, 'x')
+    // Empty JSON body + same-origin header: a 403 comes before any handler, and a hole mutates nothing real.
+    const res = await s.page.request.fetch(url, { method: r.method, data: r.method === 'GET' ? undefined : {} })
+    const body = (await res.json().catch(() => null)) as { code?: string } | null
+    if (res.status() !== 403 || body?.code !== 'enrolment_only') holes.push(`${r.method} ${r.path} -> ${res.status()} ${JSON.stringify(body)}`)
+  }
+  expect(holes, `routes reachable from an enrolment-only session:\n${holes.join('\n')}`).toEqual([])
+  await s.ctx.close()
+  await u.ctx.close()
+})
+
 test('redeeming ends every other session, writes the audit row and alerts', async ({ browser }) => {
   const u = await userWithCodes(browser)
   // The user's other devices: a push subscription, and a second signed-in browser.
@@ -292,6 +327,22 @@ test('an expired enrolment screen says so and offers a way out', async ({ browse
   await s.page.getByTestId('enrolment-add').click()
   await expect(s.page.getByTestId('enrolment-error')).toContainText('expired')
   await expect(s.page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await s.ctx.close()
+  await u.ctx.close()
+})
+
+test('a failed sign-out says so and stays on the enrolment screen', async ({ browser }) => {
+  const u = await userWithCodes(browser)
+  const s = await stranger(browser)
+  await s.page.goto('/')
+  await s.page.getByTestId('use-recovery-code').click()
+  await s.page.getByLabel('Recovery code').fill(u.codes[0])
+  await s.page.getByRole('button', { name: 'Continue' }).click()
+  await expect(s.page.getByTestId('enrolment-page')).toBeVisible()
+  await s.page.route('**/api/auth/logout', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"boom"}' }))
+  await s.page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(s.page.getByTestId('enrolment-signout-error')).toContainText('within 10 minutes')
+  await expect(s.page.getByTestId('enrolment-page')).toBeVisible()
   await s.ctx.close()
   await u.ctx.close()
 })

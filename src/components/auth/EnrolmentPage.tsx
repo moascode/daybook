@@ -16,6 +16,7 @@ export function EnrolmentPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [expired, setExpired] = useState(false)
+  const [signOutError, setSignOutError] = useState<string | null>(null)
 
   async function add() {
     setBusy(true)
@@ -35,12 +36,13 @@ export function EnrolmentPage() {
   }
 
   async function signOut() {
+    setSignOutError(null)
     try {
       await api.post('/auth/logout')
+      window.location.assign('/')
     } catch {
-      // The cookie expires on its own in 10 minutes; reloading still shows the sign-in screen once it does.
+      setSignOutError('Sign-out failed. This recovery sign-in will expire on its own within 10 minutes. Try again, or close this tab.')
     }
-    window.location.assign('/')
   }
 
   return (
@@ -88,6 +90,11 @@ export function EnrolmentPage() {
         <button type="button" className="mt-5 w-full text-center text-sm font-medium text-brand-600 hover:text-brand-700" onClick={() => void signOut()}>
           Sign out
         </button>
+        {signOutError && (
+          <p role="alert" data-testid="enrolment-signout-error" className="mt-2 text-sm text-red-600">
+            {signOutError}
+          </p>
+        )}
       </div>
     </div>
   )
