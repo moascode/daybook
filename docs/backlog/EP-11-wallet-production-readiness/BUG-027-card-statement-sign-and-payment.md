@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
+> **Status:** Shipped ([PR #306](https://github.com/moascode/daybook/pull/306)) · **Filed:** 2026-12-20 · **Epic:** [EP-11](README.md)
 
 # BUG-027 — Card statement import gets signs wrong and counts card payments twice
 
@@ -12,4 +12,4 @@
 
 **Impact.** Money figure.
 
-**Still needed?** Yes — inflates income every month for anyone with a card.
+**Still needed?** No — shipped in [PR #306](https://github.com/moascode/daybook/pull/306). Decisions: [decisions-2026-12-20.md](decisions-2026-12-20.md).
