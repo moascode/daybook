@@ -24,6 +24,8 @@ export default function App() {
 
 function AppContent() {
   const [error, setError] = useState<string | null>(null)
+  // Status 0 = the request never reached the server (see api.ts).
+  const [networkError, setNetworkError] = useState(false)
   const [authChecked, setAuthChecked] = useState(false)
   const dbReady = useAppStore((s) => s.dbReady)
   const setDbReady = useAppStore((s) => s.setDbReady)
@@ -70,6 +72,7 @@ function AppContent() {
         } else {
           const message = err instanceof Error ? err.message : 'Unknown error'
           console.error('Server connection failed:', err)
+          setNetworkError(err instanceof ApiError && err.status === 0)
           setError(message)
         }
       })
@@ -159,6 +162,7 @@ function AppContent() {
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : 'Unknown error'
         console.error('Failed to load settings:', err)
+        setNetworkError(err instanceof ApiError && err.status === 0)
         setError(message)
       })
   }, [user, enrolmentOnly, setDbReady, setTheme])
@@ -180,7 +184,8 @@ function AppContent() {
     return (
       <div className="flex h-screen items-center justify-center bg-surface-sunken">
         <div className="max-w-md rounded-xl bg-surface p-8 shadow-lg">
-          <h1 className="text-lg font-bold text-red-600">Database Error</h1>
+          {/* BUG-036: a network failure is not a database error. */}
+          <h1 className="text-lg font-bold text-red-600">{networkError ? "Can't reach Daybook" : "Couldn't load Daybook"}</h1>
           <p className="mt-2 text-sm text-fg-muted">{error}</p>
           <button
             className="mt-4 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-fg-on-accent hover:bg-brand-600"

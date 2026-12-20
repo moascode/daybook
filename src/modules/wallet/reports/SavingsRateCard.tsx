@@ -6,6 +6,8 @@ interface SavingsRateCardProps {
   anchorRatePct: number | null
   windowRatePct: number | null
   sentence: string
+  /** The anchor (last complete) month's name; it is not "this month" (BUG-021). */
+  anchorName: string
 }
 
 const PLOT_LEFT = 30
@@ -14,7 +16,7 @@ const PLOT_TOP = 14
 const PLOT_BOTTOM = 110
 const VIEW_HEIGHT = 130
 
-export function SavingsRateCard({ months, rates, anchorRatePct, windowRatePct, sentence }: SavingsRateCardProps) {
+export function SavingsRateCard({ months, rates, anchorRatePct, windowRatePct, sentence, anchorName }: SavingsRateCardProps) {
   const AXIS_FLOOR = -100
 
   const pct = rates.map((r) => (r === null ? null : r * 100))
@@ -59,7 +61,7 @@ export function SavingsRateCard({ months, rates, anchorRatePct, windowRatePct, s
         <div className="money" style={{ fontSize: 'var(--t-xl)', fontWeight: 660, letterSpacing: '-.028em', color: anchorRatePct !== null && anchorRatePct >= 0 ? 'rgb(var(--pos-fg))' : 'rgb(var(--neg-fg))' }}>
           {anchorRatePct === null ? '—' : `${anchorRatePct.toFixed(1)}%`}
         </div>
-        {anchorRatePct !== null && <span className={`chip ${chipClass}`}>this month</span>}
+        {anchorRatePct !== null && <span className={`chip ${chipClass}`} data-testid="savings-rate-month">{anchorName}</span>}
       </div>
       <div className="chart" style={{ marginTop: 'var(--s3)' }}>
         <svg viewBox={`0 0 320 ${VIEW_HEIGHT}`} style={{ height: 150 }} role="img" aria-label={`Savings rate over the window, averaging ${windowRatePct === null ? '—' : windowRatePct.toFixed(1) + '%'}.`}>

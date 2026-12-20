@@ -93,11 +93,13 @@ async function request<T>(method: string, path: string, body?: unknown, retried 
         if (e instanceof ApiError) throw e
       }
     }
+    // A read saved nothing to begin with, so don't tell the user it wasn't saved (BUG-036).
+    const read = method === 'GET'
     throw new ApiError(
       0,
       navigator.onLine
-        ? "Couldn't reach Daybook. Check your connection and try again — nothing was saved."
-        : "You're offline, so this wasn't saved. It will work once you reconnect.",
+        ? `Couldn't reach Daybook. Check your connection and try again${read ? '.' : ' — nothing was saved.'}`
+        : read ? "You're offline. This will load once you reconnect." : "You're offline, so this wasn't saved. It will work once you reconnect.",
     )
   }
 

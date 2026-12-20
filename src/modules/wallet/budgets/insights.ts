@@ -1,5 +1,5 @@
 import { monthKey, shiftMonth } from '@/modules/wallet/dashboard/insights'
-import type { Budget, Category } from '@/types/wallet.types'
+import type { Budget, Category, RecurringTransaction } from '@/types/wallet.types'
 
 /**
  * The suggestions engine (FEAT-018, EP-06 R8) — Budgets' reason to exist per
@@ -368,6 +368,52 @@ export function budgetStatus(spent: number, effectiveLimitAmount: number, elapse
   if (aheadPts >= 8) return 'tight'
   if (ratio >= 0.70) return 'watch'
   return 'on-track'
+}
+
+/**
+ * BUG-025: this month's monthly expense bills per category — the lumps that
+ * land once (rent, insurance) and must not be extended across the month by
+ * pace. `paid` holds occurrences on or before today; `upcoming` the rest.
+ * A rule's occurrence this month is read off `nextDueDate`: due later this
+ * month, or (already posted) due next month on the same day.
+ */
+export interface MonthBills {
+  paid: Map<string, number>
+  upcoming: Map<string, number>
+}
+
+export function monthBills(rules: RecurringTransaction[], month: string, today: string): MonthBills {
+  const paid = new Map<string, number>()
+  const upcoming = new Map<string, number>()
+  const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v)
+  for (const r of rules) {
+    if (r.paused || r.type !== 'expense' || r.frequency !== 'monthly' || !r.categoryId) continue
+    const due = r.nextDueDate
+    if (monthKey(due) < month) {
+      add(upcoming, r.categoryId, r.amount) // overdue: still to be paid
+    } else if (monthKey(due) === month) {
+      add(due > today ? upcoming : paid, r.categoryId, r.amount)
+    } else if (monthKey(due) === shiftMonth(month, 1) && `${month}-${due.slice(8, 10)}` <= today) {
+      // Already rolled forward, so this month's posting happened. No createdAt
+      // check: "make recurring" from the rent transaction creates the rule after paying.
+      add(paid, r.categoryId, r.amount)
+    }
+  }
+  return { paid, upcoming }
+}
+
+/** BUG-025: month-end spend for one category — bills once, everyday spend extended by pace. */
+export function projectedSpend(spent: number, paidBills: number, upcomingBills: number, elapsedFraction: number): number {
+  const everyday = Math.max(0, spent - paidBills)
+  return paidBills + upcomingBills + (elapsedFraction > 0 ? everyday / elapsedFraction : everyday)
+}
+
+/** BUG-025: pace status with the month's bills taken out, so a rent day doesn't read "Over pace" all month. */
+export function billAwareStatus(spent: number, limit: number, elapsedFraction: number, paidBills: number, upcomingBills: number): BudgetStatusLevel {
+  const bills = paidBills + upcomingBills
+  if (bills <= 0) return budgetStatus(spent, limit, elapsedFraction)
+  if (spent > limit) return 'over'
+  return budgetStatus(Math.max(0, spent - paidBills), Math.max(limit - bills, 0.01), elapsedFraction)
 }
 
 /** Copy + chip colour for each `BudgetStatusLevel` — kept here so BudgetsPage.tsx doesn't duplicate the wording. */

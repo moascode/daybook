@@ -225,7 +225,13 @@ capture.post('/transaction', requireScope(SCOPE_CAPTURE_WRITE), async (c) => {
   // The header, not a body field — it is a standard, and this endpoint serves
   // many clients. Shortcuts has no UUID action, so the setup guide builds one
   // from actions that do exist (Format Date + amount in cents + Random Number).
-  const b = (await c.req.json().catch(() => ({}))) as CaptureBody
+  // BUG-032: a body that isn't JSON used to fall through to "Idempotency-Key
+  // required", which sent people hunting for the wrong problem.
+  const parsed: unknown = await c.req.json().catch(() => undefined)
+  if (parsed === undefined || parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return c.json({ error: 'the request body must be a JSON object' }, 400)
+  }
+  const b = parsed as CaptureBody
 
   // Header first — it is the conventional place and what a normal HTTP client
   // will send. The body field is an equal alternative, not a grudging fallback,
@@ -253,19 +259,27 @@ capture.post('/transaction', requireScope(SCOPE_CAPTURE_WRITE), async (c) => {
     )
   }
 
-  // Reject at the door rather than at review: a non-positive amount is how a
-  // DECLINED payment and the documented `0.0` bug both arrive, and neither is
-  // a transaction. Everything else is accepted and flagged instead, because
-  // dropping a row would lose a real payment.
-  const amount = parseCaptureAmount(b.amount)
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return c.json({ error: 'amount must be greater than zero' }, 400)
+  // Reject at the door rather than at review: zero is how a DECLINED payment
+  // and the documented `0.0` bug both arrive, and neither is a transaction.
+  // BUG-032: a NEGATIVE amount is a refund, not an error. Rejecting it lost
+  // the item on the phone, so it is booked as money in and reviewed in the
+  // Inbox like any other capture.
+  const signed = parseCaptureAmount(b.amount)
+  if (!Number.isFinite(signed) || Math.abs(signed) < 0.005) {
+    return c.json({ error: 'amount must be a non-zero number' }, 400)
   }
+  const amount = Math.abs(signed)
 
-  const type = b.type == null ? 'expense' : String(b.type)
-  if (!CAPTURE_TYPES.has(type)) {
+  const requestedType = b.type == null ? 'expense' : String(b.type)
+  if (!CAPTURE_TYPES.has(requestedType)) {
     return c.json({ error: 'type must be expense, income or transfer' }, 400)
   }
+  // A negative flips direction: expense → income (refund), income → expense
+  // (reversal). A transfer has no direction to flip, so a negative one is refused.
+  if (signed < 0 && requestedType === 'transfer') {
+    return c.json({ error: 'a transfer amount must be positive' }, 400)
+  }
+  const type = signed < 0 ? (requestedType === 'expense' ? 'income' : 'expense') : requestedType
 
   // Empty is allowed and flagged at review — Apple delivers a blank merchant
   // often enough that refusing it would silently drop real payments.

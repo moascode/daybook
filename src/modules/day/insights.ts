@@ -10,7 +10,7 @@
  * real timestamp each row has (`completedAt`, `dueTime`, `createdAt`); no row
  * needs a true time-of-day column for the ordering to be correct.
  */
-import { countableAmount } from '@/hooks/useWallet'
+import { countableAmount, incomeAmount, spendAmount } from '@/hooks/useWallet'
 import type { Account, Transaction } from '@/types/wallet.types'
 import type { Task } from '@/types/tasks.types'
 
@@ -81,13 +81,8 @@ export function dayBand(
   let income = 0
   let net = 0
   for (const t of todaysTxns) {
-    const amount = countableAmount(t)
-    if (t.type === 'income') {
-      income += amount
-      net += amount
-    } else if (t.type === 'expense') {
-      net -= amount
-    }
+    income += incomeAmount(t)
+    net += incomeAmount(t) - spendAmount(t)
   }
 
   return {

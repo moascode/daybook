@@ -85,6 +85,7 @@ export function useNotificationBadges(): void {
               .getState()
               .recurringTransactions.filter((r) => {
                 if (r.paused) return false // FEAT-068: paused rules don't badge
+                if (r.type !== 'expense') return false // BUG-031: income is not a bill
                 if (dismissed.has(r.id)) return false
                 return differenceInDays(parseISO(r.nextDueDate), today) <= 7
               }).length

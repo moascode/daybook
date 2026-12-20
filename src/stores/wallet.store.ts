@@ -27,8 +27,11 @@ interface WalletState {
   // Bumped to signal that server-side data changed out-of-band (e.g. recurring
   // rules auto-posted on boot) so mounted pages re-fetch.
   dataVersion: number
+  /** BUG-036: the last transactions load failed — `transactions` is stale. */
+  transactionsError: string | null
 
   invalidate: () => void
+  setTransactionsError: (message: string | null) => void
   setAccounts: (accounts: Account[]) => void
   setTransactions: (transactions: Transaction[]) => void
   setCategories: (categories: Category[]) => void
@@ -76,8 +79,10 @@ export const useWalletStore = create<WalletState>((set) => ({
   tags: [],
   filters: getDefaultFilters(),
   dataVersion: 0,
+  transactionsError: null,
 
   invalidate: () => set((s) => ({ dataVersion: s.dataVersion + 1 })),
+  setTransactionsError: (transactionsError) => set({ transactionsError }),
   setAccounts: (accounts) => set({ accounts }),
   setTransactions: (transactions) => set({ transactions }),
   setCategories: (categories) => set({ categories }),

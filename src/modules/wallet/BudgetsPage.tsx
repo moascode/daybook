@@ -14,7 +14,7 @@ import { cn, formatMYR, errorMessage, todayISO } from '@/lib/utils'
 import { dayOfMonth, daysInMonth, monthKey, addDaysISO } from '@/modules/wallet/dashboard/insights'
 import { AHEAD_OF_PACE_THRESHOLD } from '@/modules/wallet/dashboard/BudgetPace'
 import {
-  generateBudgetSuggestions, computeBudgetVsActual, effectiveLimit, budgetStatus, topOverspendCategories,
+  generateBudgetSuggestions, computeBudgetVsActual, effectiveLimit, topOverspendCategories, monthBills, projectedSpend, billAwareStatus,
   BUDGET_STATUS_DISPLAY, type CategorySpendHistory, type BudgetSuggestion, type BudgetStatusLevel,
 } from '@/modules/wallet/budgets/insights'
 import { BudgetSuggestions } from '@/modules/wallet/budgets/BudgetSuggestions'
@@ -35,12 +35,11 @@ const STATUS_TRACK_COLOR: Record<BudgetStatusLevel, string> = {
 }
 
 /** Table grid: Category | Pace | Spent | Left | Status | actions — matches the mock's 5 data columns (budgets.html) plus one trailing slot for the existing Edit/Delete icons, which the read-only mock has no equivalent of. */
-const TABLE_COLUMNS = '200px 1fr 108px 108px 100px 64px'
 
 export function BudgetsPage() {
   const {
     budgets, categories, loadBudgets, loadCategories, addBudget, updateBudget, deleteBudget, getBudgetSpending,
-    getBudgetSpendingRange, getBudgetSpendingHistory,
+    getBudgetSpendingRange, getBudgetSpendingHistory, recurringTransactions, loadRecurringTransactions,
   } = useWallet()
   const { addToast } = useToastStore()
 
@@ -67,6 +66,9 @@ export function BudgetsPage() {
   useEffect(() => {
     loadCategories()
     loadBudgets()
+    // BUG-025: monthly bills are projected once, not extended by pace.
+    loadRecurringTransactions().catch((err) =>
+      addToast({ message: errorMessage(err, 'Could not load recurring bills — the projection treats every expense as everyday spending.'), duration: 4000 }))
     // B-15 residual: budget spend must reflect the user's EFFECTIVE share —
     // when they've split an expense, their own share_amount, not the full
     // transaction total. GET /budgets/spending computes this server-side as
@@ -91,7 +93,7 @@ export function BudgetsPage() {
         setHistoryStatus('error')
         addToast({ message: errorMessage(err, 'Could not load spending history — suggestions may be incomplete.'), duration: 4000 })
       })
-  }, [loadBudgets, loadCategories, getBudgetSpending, getBudgetSpendingRange, getBudgetSpendingHistory, addToast, today, currentMonth])
+  }, [loadBudgets, loadCategories, loadRecurringTransactions, getBudgetSpending, getBudgetSpendingRange, getBudgetSpendingHistory, addToast, today, currentMonth])
 
   // Only true once the history fetch has actually succeeded — `effectiveLimit`
   // and `topOverspendCategories` fall back to the raw, undoubled limit for
@@ -279,18 +281,32 @@ export function BudgetsPage() {
   // deliberately shows the configured limit so rollover's effect is visible.
   const totalBudgeted = budgets.reduce((sum, b) => sum + effectiveLimit(b, spendingHistory, currentMonth, historyReady), 0)
   const totalSpent = budgets.reduce((sum, b) => sum + (activeSpending.get(b.categoryId) ?? 0), 0)
-  const monthPct = totalBudgeted > 0 ? Math.min((totalSpent / totalBudgeted) * 100, 100) : 0
+  const spentPct = totalBudgeted > 0 ? (totalSpent / totalBudgeted) * 100 : 0
+  // BUG-022: cap only the bar width; the sentence shows the real figure.
+  const monthPct = Math.min(spentPct, 100)
 
   const leftToSpend = totalBudgeted - totalSpent
   const perDay = daysRemaining > 0 ? leftToSpend / daysRemaining : leftToSpend
-  const projected = elapsed > 0 ? totalSpent / elapsed : totalSpent
+  // BUG-025: bills land once; only everyday spending is extended to month end.
+  const bills = useMemo(
+    () => (isMonthMode ? monthBills(recurringTransactions, currentMonth, today) : { paid: new Map<string, number>(), upcoming: new Map<string, number>() }),
+    [isMonthMode, recurringTransactions, currentMonth, today],
+  )
+  const paidOf = (categoryId: string) => bills.paid.get(categoryId) ?? 0
+  const upcomingOf = (categoryId: string) => bills.upcoming.get(categoryId) ?? 0
+  const projected = budgets.reduce(
+    (sum, b) => sum + projectedSpend(activeSpending.get(b.categoryId) ?? 0, paidOf(b.categoryId), upcomingOf(b.categoryId), elapsed), 0)
   const projectedOver = projected > totalBudgeted ? projected - totalBudgeted : null
-  const shouldBeAt = totalBudgeted * elapsed
+  const billsPaid = budgets.reduce((sum, b) => sum + paidOf(b.categoryId), 0)
+  const billsTotal = budgets.reduce((sum, b) => sum + paidOf(b.categoryId) + upcomingOf(b.categoryId), 0)
+  const shouldBeAt = billsPaid + Math.max(0, totalBudgeted - billsTotal) * elapsed
+  const statusFor = (b: Budget, spent: number, limit: number) =>
+    billAwareStatus(spent, limit, statusElapsed, paidOf(b.categoryId), upcomingOf(b.categoryId))
 
   const statusByBudgetId = new Map(
     budgets.map((b) => [
       b.id,
-      budgetStatus(activeSpending.get(b.categoryId) ?? 0, effectiveLimit(b, spendingHistory, currentMonth, historyReady), statusElapsed),
+      statusFor(b, activeSpending.get(b.categoryId) ?? 0, effectiveLimit(b, spendingHistory, currentMonth, historyReady)),
     ]),
   )
   const onTrackCount = budgets.filter((b) => {
@@ -299,7 +315,7 @@ export function BudgetsPage() {
   }).length
   const needsAttentionCount = budgets.length - onTrackCount
 
-  const aheadPoints = totalBudgeted > 0 ? Math.round((totalSpent / totalBudgeted - elapsed) * 100) : 0
+  const aheadPoints = totalBudgeted > 0 ? Math.round(((totalSpent - shouldBeAt) / totalBudgeted) * 100) : 0
 
   // Bug fix (post-Gate-2 review): this was still comparing against the
   // calendar-month `elapsed` fraction, the exact "no pace concept in a
@@ -310,7 +326,7 @@ export function BudgetsPage() {
   // still honest without a partial-period concept: over the limit, or not.
   const fillColor = totalSpent > totalBudgeted
     ? 'rgb(var(--neg))'
-    : monthPct / 100 > statusElapsed + AHEAD_OF_PACE_THRESHOLD
+    : (isMonthMode ? (totalSpent - shouldBeAt) / totalBudgeted : monthPct / 100 - 1) > AHEAD_OF_PACE_THRESHOLD
       ? 'rgb(var(--warn))'
       : 'rgb(var(--pos))'
 
@@ -367,7 +383,7 @@ export function BudgetsPage() {
                 <div className="card-title">{isMonthMode ? monthLabel : 'Rolling 30 days'}</div>
                 {isMonthMode && (
                   <div className="card-sub">
-                    You are {Math.round(elapsed * 100)}% through the month and {Math.round(monthPct)}% through the money
+                    You are {Math.round(elapsed * 100)}% through the month and <span data-testid="budgets-money-pct">{Math.round(spentPct)}%</span> through the money
                   </div>
                 )}
               </div>
@@ -399,7 +415,7 @@ export function BudgetsPage() {
                   </div>
                   <div className="band-stat">
                     <div className="k">Projected finish</div>
-                    <div className="v">{formatMYR(projected)}</div>
+                    <div className="v" data-testid="budget-projected">{formatMYR(projected)}</div>
                     {/* N2 fix: a favourable projection used to leave this stat's
                         sub-line silently blank — show how much room is left too. */}
                     {projectedOver !== null
@@ -447,7 +463,7 @@ export function BudgetsPage() {
               )}
             </div>
 
-            <div className="lhead" style={{ gridTemplateColumns: TABLE_COLUMNS }}>
+            <div className="lhead lhead--budget">
               <span>Category</span><span>Pace</span><span className="num">Spent</span><span className="num">Left</span><span className="num">Status</span><span />
             </div>
 
@@ -458,11 +474,11 @@ export function BudgetsPage() {
               const left = limit - spent
               const ratio = limit > 0 ? spent / limit : 0
               const pct = Math.min(ratio * 100, 100)
-              const status = budgetStatus(spent, limit, statusElapsed)
+              const status = statusFor(budget, spent, limit)
               const { label, chipClass } = BUDGET_STATUS_DISPLAY[status]
 
               return (
-                <div key={budget.id} data-testid="budget-row" className="lrow" style={{ gridTemplateColumns: TABLE_COLUMNS }}>
+                <div key={budget.id} data-testid="budget-row" className="lrow lrow--budget">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s3)', minWidth: 0 }}>
                     <span className="cat-dot" style={{ background: category?.color ?? 'rgb(var(--fg-faint))' }} />
                     <span style={{ minWidth: 0 }}>
@@ -486,8 +502,8 @@ export function BudgetsPage() {
                       <div data-testid="budget-pace-notch" className="budget-mark" style={{ left: `${Math.min(99.5, elapsed * 100)}%` }} />
                     )}
                   </div>
-                  <div className="num money" style={{ fontWeight: 600 }}>{formatMYR(spent)}</div>
-                  <div className="num money">{formatMYR(left)}</div>
+                  <div className="num money" style={{ fontWeight: 600 }}><span className="budget-cell-label">Spent</span>{formatMYR(spent)}</div>
+                  <div className="num money"><span className="budget-cell-label">Left</span>{formatMYR(left)}</div>
                   <div className="num"><span className={cn('chip', chipClass)} data-testid="budget-status-chip">{label}</span></div>
                   {/* opacity:1 override — `.lrow .trow-actions` defaults to hover-reveal
                       (B6, data.css), but a budget limit is edited/deleted far less

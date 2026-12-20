@@ -92,13 +92,26 @@ function accountDelta(t: Transaction, accountId: string): number {
 }
 
 /**
+ * BUG-020: when an account's history begins — the earlier of the day the record
+ * was created and its first transaction. Importing older statements into a new
+ * account is normal, so the creation date alone hid real history.
+ */
+export function accountStartDate(account: Account, txns: Transaction[]): string {
+  let start = account.createdAt.slice(0, 10)
+  for (const t of txns) {
+    if (t.date < start && accountDelta(t, account.id) !== 0) start = t.date
+  }
+  return start
+}
+
+/**
  * One account's real balance as of `asOfDate` (inclusive), reconstructed from
  * its ledger. Genuinely $0 — not the opening balance — for any date before
- * the account existed: that money wasn't part of anyone's net worth yet, so
- * this is the honest value for a pre-creation date, not a gap to be hidden.
+ * the account's history starts (`accountStartDate`): that money wasn't part of
+ * anyone's net worth yet.
  */
 export function accountBalanceAsOf(account: Account, txns: Transaction[], asOfDate: string): number {
-  if (asOfDate < account.createdAt.slice(0, 10)) return 0
+  if (asOfDate < accountStartDate(account, txns)) return 0
   let balance = account.openingBalance
   for (const t of txns) {
     if (t.date > asOfDate) continue
@@ -122,7 +135,7 @@ export interface AccountMonthChange {
  */
 export function accountMonthChange(account: Account, txns: Transaction[], currentBalance: number, todayIso: string): AccountMonthChange | null {
   const prevMonth = shiftMonth(monthKey(todayIso), -1)
-  if (monthKey(account.createdAt) > prevMonth) return null
+  if (monthKey(accountStartDate(account, txns)) > prevMonth) return null
   const priorBalance = accountBalanceAsOf(account, txns, monthBounds(prevMonth).to)
   const amount = currentBalance - priorBalance
   const percent = Math.abs(priorBalance) >= 0.005 ? (amount / Math.abs(priorBalance)) * 100 : null
@@ -197,7 +210,7 @@ const NET_WORTH_MONTHS = 12
 /**
  * Real month-end net worth for the trailing 12 months, always — an account
  * that didn't exist yet contributes a genuine $0 for those months
- * (`accountBalanceAsOf` returns 0 before an account's creation date), so
+ * (`accountBalanceAsOf` returns 0 before an account's history starts), so
  * this is never padded with fabricated figures, just an honest zero for
  * "not open yet". `txns` should be the full, unfiltered transaction history
  * for `accounts` (all-time), not a date-ranged slice.

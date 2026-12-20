@@ -127,6 +127,17 @@ export const EFFECTIVE_AMOUNT_SQL = (alias: string) => `
        ELSE 0 END`
 
 /**
+ * BUG-024: a refund is income filed under an expense category. Spending sums
+ * take it in, negated, so it lowers that category's spend instead of raising
+ * income. `${alias}` is the transactions alias; use SPEND_SIGN_SQL as a
+ * multiplier on the summed amount.
+ */
+export const SPEND_ROWS_SQL = (alias: string) =>
+  `(${alias}.type = 'expense' OR (${alias}.type = 'income' AND EXISTS (
+     SELECT 1 FROM categories rc WHERE rc.id = ${alias}.category_id AND rc.type = 'expense')))`
+export const SPEND_SIGN_SQL = (alias: string) => `CASE WHEN ${alias}.type = 'income' THEN -1 ELSE 1 END`
+
+/**
  * For a given transaction, the amount attributable to this user.
  * No split rows → the full transaction amount. Split rows exist → this user's
  * share_amount, or 0 if they are not a participant.

@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { api } from '@/lib/api'
 import { useWalletStore } from '@/stores/wallet.store'
 import { errorMessage, formatMYR, todayISO } from '@/lib/utils'
-import { ruleSplitRequest } from '@/lib/rules'
+import { mapRule, matchRule, ruleChanges, ruleSplitRequest } from '@/lib/rules'
 import { useToastStore } from '@/stores/toast.store'
 import type { Account, Transaction, Category, TransactionType, Budget, RecurringTransaction, RecurrenceFrequency, Goal, GoalFlow } from '@/types/wallet.types'
 
@@ -56,6 +56,7 @@ export interface TransactionRow {
   effective_amount?: number
   is_balance_only?: number
   is_non_cash?: number
+  is_refund?: number
 }
 
 interface CategoryRow {
@@ -123,6 +124,7 @@ export function mapTransaction(row: TransactionRow): Transaction {
     effectiveAmount: row.effective_amount ?? row.amount,
     isBalanceOnly: !!row.is_balance_only,
     isNonCash: !!row.is_non_cash,
+    isRefund: !!row.is_refund,
   }
 }
 
@@ -141,6 +143,22 @@ export function mapTransaction(row: TransactionRow): Transaction {
  */
 export function countableAmount(t: Transaction): number {
   return t.isBalanceOnly ? 0 : t.effectiveAmount
+}
+
+/** BUG-024: what a row adds to income. A refund never counts as income. */
+export function incomeAmount(t: Transaction): number {
+  return t.type === 'income' && !t.isRefund ? countableAmount(t) : 0
+}
+
+/** BUG-024: what a row adds to spending. A refund subtracts from it. */
+export function spendAmount(t: Transaction): number {
+  if (t.type === 'expense') return countableAmount(t)
+  return t.isRefund ? -countableAmount(t) : 0
+}
+
+/** True when an income row is filed under an expense category: a refund (BUG-024). */
+export function isRefundOf(t: Pick<Transaction, 'type' | 'categoryId'>, categories: Category[]): boolean {
+  return t.type === 'income' && categories.some((c) => c.id === t.categoryId && c.type === 'expense')
 }
 
 function mapCategory(row: CategoryRow): Category {
@@ -235,6 +253,30 @@ interface TransactionInput {
   importHash?: string
   /** A rule's split the user chose to apply in TransactionForm — created right after the save. */
   ruleSplit?: RuleSplitInput | null
+  /** BUG-040: set by hand-entry surfaces (form, composer, quick add). Undo and transfer legs leave it off. */
+  applyRules?: boolean
+}
+
+/**
+ * BUG-040: a hand-entered row with no category gets the first matching rule's
+ * category and tags, as the Rules copy promises ("entered by hand"). A split
+ * stays an explicit choice (the form's rule hint), because it involves someone
+ * else. A failed rules fetch never blocks the save, but it is said out loud.
+ */
+async function withRules(data: Omit<TransactionInput, 'ruleSplit' | 'applyRules'>, categories: Category[]) {
+  if (data.categoryId || data.type === 'transfer') return data
+  let rules
+  try {
+    rules = (await api.get<Record<string, unknown>[]>('/rules')).map(mapRule)
+  } catch (err) {
+    useToastStore.getState().addToast({ message: errorMessage(err, "Couldn't check your rules — saved without them."), duration: 5000 })
+    return data
+  }
+  const tags = data.tags ?? []
+  const rule = matchRule(rules, { accountId: data.accountId, categoryId: null, merchant: data.merchant ?? '', description: data.description ?? '', tags })
+  if (!rule) return data
+  const changes = ruleChanges(rule, { type: data.type, categoryId: null, tags, alreadySplit: true }, categories)
+  return { ...data, categoryId: changes.categoryId ?? data.categoryId, tags: changes.tags ?? data.tags }
 }
 
 export interface RuleSplitInput {
@@ -387,7 +429,7 @@ export function useWallet() {
     const s = useWalletStore.getState()
     s.setCategories(s.categories.filter((c) => c.id !== id))
     // ON DELETE SET NULL on transactions.category_id — mirror in store
-    s.setTransactions(s.transactions.map((t) => t.categoryId === id ? { ...t, categoryId: null } : t))
+    s.setTransactions(s.transactions.map((t) => t.categoryId === id ? { ...t, categoryId: null, isRefund: false } : t))
     // ON DELETE CASCADE on budgets.category_id — remove from store
     s.setBudgets(s.budgets.filter((b) => b.categoryId !== id))
   }, [])
@@ -421,13 +463,23 @@ export function useWallet() {
     if (filters?.q) qs.set('q', filters.q)
 
     const query = qs.toString()
-    const rows = await api.get<TransactionRow[]>(`/transactions${query ? `?${query}` : ''}`)
+    let rows: TransactionRow[]
+    try {
+      rows = await api.get<TransactionRow[]>(`/transactions${query ? `?${query}` : ''}`)
+    } catch (err) {
+      // BUG-036: the shared list now no longer matches the filters on screen. Say so.
+      if (seq === transactionsRequestSeq) {
+        useWalletStore.getState().setTransactionsError(errorMessage(err, "Couldn't load transactions."))
+      }
+      throw err
+    }
     const transactions = rows.map((row) => mapTransaction(row))
     // Superseded by a later load — return the rows the caller asked for (the
     // Dashboard and Reports pages keep their own copy) but leave the shared
     // list to the newer request. See transactionsRequestSeq above.
     if (seq !== transactionsRequestSeq) return transactions
     useWalletStore.getState().setTransactions(transactions)
+    useWalletStore.getState().setTransactionsError(null)
     return transactions
   }, [])
 
@@ -476,13 +528,16 @@ export function useWallet() {
 
   // ── Transaction CRUD ────────────────────────────
 
-  const addTransaction = useCallback(async ({ ruleSplit, ...data }: TransactionInput): Promise<Transaction> => {
+  const addTransaction = useCallback(async ({ ruleSplit, applyRules, ...input }: TransactionInput): Promise<Transaction> => {
+    const data = applyRules ? await withRules(input, useWalletStore.getState().categories) : input
     const row = await api.post<TransactionRow>('/transactions', {
       ...data,
       date: data.date ?? todayISO(),
       tag: JSON.stringify(data.tags ?? []),
     })
     const transaction = mapTransaction(row)
+    // A write echo has no is_refund column; derive it as the list route does.
+    transaction.isRefund = isRefundOf(transaction, useWalletStore.getState().categories)
     useWalletStore.getState().addTransaction(transaction)
     if (ruleSplit) await applyRuleSplit(transaction.id, transaction.amount, transaction.merchant, ruleSplit)
     return transaction
@@ -496,6 +551,7 @@ export function useWallet() {
     }
     const row = await api.patch<TransactionRow>(`/transactions/${id}`, payload)
     const updated = mapTransaction(row)
+    updated.isRefund = isRefundOf(updated, useWalletStore.getState().categories)
     useWalletStore.getState().updateTransaction(id, updated)
     if (ruleSplit) await applyRuleSplit(id, updated.amount, updated.merchant, ruleSplit)
   }, [])
@@ -554,7 +610,8 @@ export function useWallet() {
     }))
     const rows = await api.post<TransactionRow[]>('/transactions/import', batch ? { rows: payload, batch } : payload)
 
-    const mapped = rows.map(mapTransaction)
+    const { categories } = useWalletStore.getState()
+    const mapped = rows.map((row) => { const t = mapTransaction(row); t.isRefund = isRefundOf(t, categories); return t })
     for (const t of mapped) {
       useWalletStore.getState().addTransaction(t)
     }
@@ -657,8 +714,9 @@ export function useWallet() {
   }, [])
 
   // Post a single rule immediately and advance its schedule one period.
-  const postRecurringNow = useCallback(async (id: string): Promise<void> => {
-    const row = await api.post<RecurringRow>(`/recurring-transactions/${id}/post`)
+  // `force` posts even when the server finds the same bill already in the ledger (BUG-029).
+  const postRecurringNow = useCallback(async (id: string, force = false): Promise<void> => {
+    const row = await api.post<RecurringRow>(`/recurring-transactions/${id}/post`, force ? { force: true } : {})
     useWalletStore.getState().updateRecurringTransaction(id, mapRecurring(row))
   }, [])
 
@@ -768,9 +826,9 @@ export function useWallet() {
       // §3: countableAmount, not t.amount — it nets off what others have settled
       // and drops the creditor's incoming leg. t.amount remains the ledger truth
       // and is what balances are built from.
-      const amt = countableAmount(t)
-      if (t.type === 'income') totalIncome += amt
-      else if (t.type === 'expense') totalExpense += amt
+      // BUG-024: a refund lowers spending rather than counting as income.
+      totalIncome += incomeAmount(t)
+      totalExpense += spendAmount(t)
       // transfers excluded from totals
     }
 

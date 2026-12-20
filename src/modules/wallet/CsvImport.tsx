@@ -363,8 +363,9 @@ export function CsvImport() {
           duration: 7000,
         })
       }
-    } catch {
-      addToast({ message: 'Import failed — no transactions were saved.', duration: 4000 })
+    } catch (err) {
+      // BUG-039: pass on the server's reason (e.g. "row 4: invalid date"), not just that it failed.
+      addToast({ message: `Import failed — no transactions were saved. ${errorMessage(err, '')}`.trim(), duration: 7000 })
     } finally {
       setImporting(false)
     }

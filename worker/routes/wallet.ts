@@ -14,7 +14,7 @@ import {
 import {
   canWriteAccount,
   coGroupUserIds,
-  EFFECTIVE_AMOUNT_SQL,
+  EFFECTIVE_AMOUNT_SQL, SPEND_ROWS_SQL, SPEND_SIGN_SQL,
   isGroupMember,
   visibleAccountIds,
   writableAccountIds,
@@ -795,7 +795,11 @@ wallet.get('/transactions', async (c) => {
                 AND ts.status != 'rejected'
                 AND ts.user_id != transactions.user_id
             ) THEN 1 ELSE 0 END AS has_splits,
-       ${EFFECTIVE_AMOUNT_SQL('transactions')} AS effective_amount
+       ${EFFECTIVE_AMOUNT_SQL('transactions')} AS effective_amount,
+       -- BUG-024: income filed under an expense category is a refund.
+       CASE WHEN transactions.type = 'income' AND EXISTS (
+              SELECT 1 FROM categories rc WHERE rc.id = transactions.category_id AND rc.type = 'expense'
+            ) THEN 1 ELSE 0 END AS is_refund
      FROM transactions ${where} ORDER BY date DESC, created_at DESC`,
   )
     .bind(userId, ...binds)
@@ -3098,10 +3102,10 @@ wallet.get('/budgets/spending', async (c) => {
     }
     const { results } = await c.env.DB.prepare(
       `SELECT t.category_id AS categoryId,
-              SUM(${EFFECTIVE_AMOUNT_SQL('t')}) AS spent
+              MAX(0, SUM((${EFFECTIVE_AMOUNT_SQL('t')}) * ${SPEND_SIGN_SQL('t')})) AS spent
        FROM transactions t
        WHERE t.user_id = ?
-         AND t.type = 'expense'
+         AND ${SPEND_ROWS_SQL('t')}
          AND t.is_balance_only = 0
          AND t.category_id IS NOT NULL
          AND t.date >= ? AND t.date <= ?
@@ -3124,10 +3128,10 @@ wallet.get('/budgets/spending', async (c) => {
   // transaction list and the dashboard. Balance-only legs never count.
   const { results } = await c.env.DB.prepare(
     `SELECT t.category_id AS categoryId,
-            SUM(${EFFECTIVE_AMOUNT_SQL('t')}) AS spent
+            MAX(0, SUM((${EFFECTIVE_AMOUNT_SQL('t')}) * ${SPEND_SIGN_SQL('t')})) AS spent
      FROM transactions t
      WHERE t.user_id = ?
-       AND t.type = 'expense'
+       AND ${SPEND_ROWS_SQL('t')}
        AND t.is_balance_only = 0
        AND t.category_id IS NOT NULL
        AND t.date LIKE ?
@@ -3166,10 +3170,10 @@ wallet.get('/budgets/spending-history', async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT strftime('%Y-%m', t.date) AS month,
             t.category_id AS categoryId,
-            SUM(${EFFECTIVE_AMOUNT_SQL('t')}) AS spent
+            MAX(0, SUM((${EFFECTIVE_AMOUNT_SQL('t')}) * ${SPEND_SIGN_SQL('t')})) AS spent
      FROM transactions t
      WHERE t.user_id = ?
-       AND t.type = 'expense'
+       AND ${SPEND_ROWS_SQL('t')}
        AND t.is_balance_only = 0
        AND t.category_id IS NOT NULL
        AND t.date >= ? AND t.date < ?
@@ -3458,6 +3462,32 @@ wallet.post('/recurring-transactions/:id/post', async (c) => {
   }
 
   const today = todayStr()
+
+  // BUG-029: a bill imported from the bank is the same payment. Refuse a second
+  // copy within a week of today unless the caller confirms (`force`).
+  const b = await body(c)
+  if (b.force !== true) {
+    const twin = await c.env.DB.prepare(
+      `SELECT date, merchant FROM transactions
+        WHERE user_id = ? AND account_id = ? AND type = ? AND ABS(amount - ?) < 0.005
+          AND date BETWEEN ? AND ?
+          AND (? = '' OR INSTR(LOWER(merchant), LOWER(?)) > 0
+               OR (merchant <> '' AND INSTR(LOWER(?), LOWER(merchant)) > 0))
+        LIMIT 1`,
+    )
+      // ±3 days: wide enough for a bank posting lag, narrow enough that last
+      // week's posting of a weekly rule isn't mistaken for this one.
+      .bind(userId, rule.account_id, rule.type, rule.amount, businessDatePlus(-3), businessDatePlus(3),
+        rule.merchant, rule.merchant, rule.merchant)
+      .first<{ date: string; merchant: string }>()
+    if (twin) {
+      return c.json({
+        error: `${twin.merchant || 'A transaction'} for this amount is already in your ledger on ${twin.date}.`,
+        duplicate: true,
+      }, 409)
+    }
+  }
+
   // Only advance the schedule when the rule was actually due. Posting an early,
   // ad-hoc occurrence must not consume (skip) the upcoming scheduled one.
   const next =
@@ -3544,6 +3574,23 @@ wallet.patch('/recurring-transactions/:id', async (c) => {
   delete patch.amountChangedAt
   delete patch.previous_amount
   delete patch.amount_changed_at
+
+  // BUG-029: resuming starts from the next date that hasn't passed. Without
+  // this the sweep backfilled every occurrence missed while paused (seven
+  // weekly charges on one resume). An explicit nextDueDate wins.
+  if (b.paused === false && !('nextDueDate' in b)) {
+    const current = await c.env.DB.prepare(
+      'SELECT paused, next_due_date, frequency FROM recurring_transactions WHERE id = ? AND user_id = ?',
+    )
+      .bind(id, userId)
+      .first<{ paused: number; next_due_date: string; frequency: string }>()
+    if (current?.paused) {
+      const today = todayStr()
+      let next = current.next_due_date
+      for (let guard = 0; next < today && guard < 600; guard++) next = advanceDate(next, current.frequency)
+      if (next !== current.next_due_date) patch.nextDueDate = next
+    }
+  }
 
   let amountChanged = false
   if ('amount' in b) {

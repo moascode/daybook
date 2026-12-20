@@ -21,7 +21,7 @@
  *    of a date-only string yields LOCAL midnight and `getDay()` is stable.
  */
 import { differenceInDays, parseISO } from 'date-fns'
-import { countableAmount } from '@/hooks/useWallet'
+import { incomeAmount, spendAmount } from '@/hooks/useWallet'
 import type { Category, RecurringTransaction, Transaction } from '@/types/wallet.types'
 
 /** How many prior months form the "usual" baseline. */
@@ -173,7 +173,7 @@ export function cumulativeByDayOffset(txns: Transaction[], dateFrom: string, dat
 
 /** Spend contributed by one row: 0 unless it is a countable expense. */
 export function expenseOf(t: Transaction): number {
-  return t.type === 'expense' ? countableAmount(t) : 0
+  return spendAmount(t) // BUG-024: a refund nets against its category
 }
 
 export interface PeriodSummary {
@@ -186,8 +186,8 @@ export function summarise(txns: Transaction[]): PeriodSummary {
   let income = 0
   let expense = 0
   for (const t of txns) {
-    if (t.type === 'income') income += countableAmount(t)
-    else if (t.type === 'expense') expense += countableAmount(t)
+    income += incomeAmount(t)
+    expense += spendAmount(t)
   }
   return { income, expense, net: income - expense }
 }
@@ -317,6 +317,7 @@ export function categorySpend(
 
   const byId = new Map(categories.map((c) => [c.id, c]))
   return Array.from(totals.entries())
+    .filter(([, amount]) => amount > 0) // a refund-only category has nothing to show
     .map(([id, amount]) => {
       if (id === UNCATEGORISED) {
         return { id, name: 'Uncategorised', color: null, amount }
@@ -494,7 +495,7 @@ export function weekdayAverages(txns: Transaction[], months: string[]): number[]
     totals[mondayFirstIndex(t.date)] += amount
   }
 
-  return totals.map((total, i) => (occurrences[i] > 0 ? total / occurrences[i] : 0))
+  return totals.map((total, i) => (occurrences[i] > 0 ? Math.max(0, total) / occurrences[i] : 0))
 }
 
 /** getDay() is Sunday-first; the strip reads Monday-first. */
@@ -523,7 +524,7 @@ export function weekdayAveragesInRange(txns: Transaction[], dateFrom: string, da
     totals[mondayFirstIndex(t.date)] += amount
   }
 
-  return totals.map((total, i) => (occurrences[i] > 0 ? total / occurrences[i] : 0))
+  return totals.map((total, i) => (occurrences[i] > 0 ? Math.max(0, total) / occurrences[i] : 0))
 }
 
 export interface DailySpend {
@@ -548,7 +549,7 @@ export function lastNDaysSpend(txns: Transaction[], dateTo: string, n: number): 
   }
   return Array.from({ length: n }, (_, i) => {
     const date = addDaysISO(dateTo, i - (n - 1))
-    return { date, label: WEEKDAY_LABELS[mondayFirstIndex(date)], amount: byDate.get(date) ?? 0 }
+    return { date, label: WEEKDAY_LABELS[mondayFirstIndex(date)], amount: Math.max(0, byDate.get(date) ?? 0) }
   })
 }
 
@@ -580,10 +581,11 @@ function merchantSpendCore(
     const key = t.merchant.trim().toLowerCase()
     if (!key) continue
     const row = current.get(key) ?? { total: 0, count: 0, label: t.merchant.trim() }
-    current.set(key, { total: row.total + amount, count: row.count + 1, label: row.label })
+    current.set(key, { total: row.total + amount, count: row.count + (amount > 0 ? 1 : 0), label: row.label })
   }
 
   return Array.from(current.entries())
+    .filter(([, row]) => row.total > 0) // refund-only merchants aren't spend
     .map(([key, row]) => {
       const trend = trendMonths.map((m) => history.get(key)?.get(m) ?? 0)
       const earlier = trend.slice(0, -1)

@@ -51,7 +51,7 @@ function compactMYR(amount: number): string {
  * ANY bar to see its exact amount and its real month-over-month change,
  * reusing the same `.tip`/`.big`/`.sub` classes (charts.css). Always all 12
  * months: a month before an account existed shows a real $0, not a gap
- * (`accountBalanceAsOf` returns 0 pre-creation), so nothing here is padded
+ * (`accountBalanceAsOf` returns 0 before an account's history starts), so nothing here is padded
  * or fabricated.
  *
  * The mockup's own bar chart is an SVG with `width:100%` (charts.css), so its

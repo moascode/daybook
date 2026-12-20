@@ -18,7 +18,7 @@
  * reachable from the client bundle.
  */
 import { parseISO, subMonths, isBefore, format } from 'date-fns'
-import { countableAmount } from '@/hooks/useWallet'
+import { countableAmount, incomeAmount } from '@/hooks/useWallet'
 import { monthKey, priorMonths } from '@/modules/wallet/dashboard/insights'
 import type { Category, RecurringTransaction, Transaction } from '@/types/wallet.types'
 
@@ -138,8 +138,8 @@ export function activeIncomeMonthlyEquivalent(rules: RecurringTransaction[]): nu
 export function incomeBaseline(ownTxns: Transaction[], today: string): number {
   const months = priorMonths(monthKey(today), 3)
   const total = ownTxns
-    .filter((t) => t.type === 'income' && months.includes(monthKey(t.date)))
-    .reduce((sum, t) => sum + countableAmount(t), 0)
+    .filter((t) => months.includes(monthKey(t.date)))
+    .reduce((sum, t) => sum + incomeAmount(t), 0) // refunds aren't income (BUG-024)
   return total / 3
 }
 

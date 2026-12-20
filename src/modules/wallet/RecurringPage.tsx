@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { ApiError } from '@/lib/api'
 import { Plus, Search as SearchIcon, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDeleteModal } from '@/components/ui/ConfirmDeleteModal'
@@ -195,6 +196,11 @@ export function RecurringPage() {
   }, [form, crud, addRecurringTransaction, updateRecurringTransaction, addToast, reloadHistory])
 
   const handlePostNow = useCallback(async (rule: RecurringTransaction) => {
+    const forcePost = () => {
+      postRecurringNow(rule.id, true)
+        .then(() => { addToast({ message: `Posted ${formatMYR(rule.amount)}`, duration: 3500 }); invalidate(); reloadHistory() })
+        .catch((e: unknown) => addToast({ message: errorMessage(e, 'Could not post this recurring rule.'), duration: 4000 }))
+    }
     try {
       await postRecurringNow(rule.id)
       const account = accounts.find((a) => a.id === rule.accountId)
@@ -207,6 +213,15 @@ export function RecurringPage() {
       // feeds price rise (a) and Detect — refresh it too.
       reloadHistory()
     } catch (err) {
+      // BUG-029: the same bill is already there (often imported from the bank).
+      if (err instanceof ApiError && err.status === 409 && /already in your ledger/.test(err.message)) {
+        addToast({
+          message: `${err.message} Post another anyway?`,
+          duration: 8000,
+          action: { label: 'Post anyway', onClick: forcePost },
+        })
+        return
+      }
       addToast({ message: errorMessage(err, 'Could not post this recurring rule — it may be paused.'), duration: 4000 })
     }
   }, [postRecurringNow, addToast, accounts, invalidate, reloadHistory])
@@ -227,7 +242,7 @@ export function RecurringPage() {
       addToast({
         message: next
           ? `Paused ${rule.merchant || 'recurring rule'}.`
-          : `Resumed ${rule.merchant || 'recurring rule'}${rule.nextDueDate < today ? ' — the next run will catch up any missed charges.' : '.'}`,
+          : `Resumed ${rule.merchant || 'recurring rule'}${rule.nextDueDate < today ? ' — charges missed while paused were skipped.' : '.'}`,
         duration: 3500,
       })
       // Pausing/resuming changes which rules count toward the band/Worth-a-

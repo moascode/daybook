@@ -1,5 +1,5 @@
 import { todayStr, businessDatePlus, businessMinuteStr } from '../lib.ts'
-import { EFFECTIVE_AMOUNT_SQL } from './sharing.ts'
+import { EFFECTIVE_AMOUNT_SQL, SPEND_ROWS_SQL, SPEND_SIGN_SQL } from './sharing.ts'
 
 // What Daybook is willing to interrupt you about (v3 P4).
 //
@@ -178,24 +178,93 @@ async function captureSilence(db: D1Database, userId: string): Promise<Notificat
   }
 }
 
-/** Split claims standing against you and still open. */
+/** "kakon" / "kakon and tumpa" / "3 people" — who a notice is from. */
+function whoFrom(names: string[]): string {
+  const unique = Array.from(new Set(names))
+  if (unique.length <= 2) return unique.join(' and ')
+  return `${unique.length} people`
+}
+
+/**
+ * Split claims standing against you, still to review. A claim already paid
+ * and awaiting confirmation is not one (its OPEN settlement line excludes it),
+ * and neither is your own share of your own transaction (BUG-018/038).
+ */
 async function openClaims(db: D1Database, userId: string): Promise<Notification | null> {
-  const row = await db
+  const { results } = await db
     .prepare(
-      `SELECT COUNT(*) AS n
+      `SELECT u.username AS name, ts.share_amount - ts.settled_amount AS owed
          FROM transaction_splits ts
          JOIN transactions t ON t.id = ts.transaction_id
+         JOIN users u ON u.id = t.user_id
         WHERE ts.user_id = ? AND t.user_id != ts.user_id
-          AND ts.status = 'pending' AND ts.settled_at IS NULL`,
+          AND ts.status = 'pending' AND ts.settled_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM settlement_split_lines l
+                            JOIN settlements sx ON sx.id = l.settlement_id
+                           WHERE l.share_id = ts.id AND sx.status = 'awaiting_confirmation')`,
     )
     .bind(userId)
-    .first<{ n: number }>()
-  const n = Number(row?.n ?? 0)
+    .all<{ name: string; owed: number }>()
+  const n = results.length
   if (n === 0) return null
+  const total = results.reduce((sum, r) => sum + Number(r.owed), 0)
   return {
     kind: 'claims',
     title: n === 1 ? '1 split to review' : `${n} splits to review`,
-    body: 'Someone has split a transaction with you.',
+    body: `${whoFrom(results.map((r) => r.name))} split ${money(total)} with you.`,
+    url: '/wallet/shared',
+    attention: true,
+  }
+}
+
+/** Counter-offers on claims you made: the other person proposed a different share (BUG-038). */
+async function counterOffers(db: D1Database, userId: string): Promise<Notification | null> {
+  const { results } = await db
+    .prepare(
+      `SELECT u.username AS name, ts.proposed_amount AS proposed, ts.share_amount AS asked
+         FROM transaction_splits ts
+         JOIN transactions t ON t.id = ts.transaction_id
+         JOIN users u ON u.id = ts.user_id
+        WHERE t.user_id = ? AND ts.user_id != t.user_id
+          AND ts.status = 'rejected' AND ts.proposed_amount IS NOT NULL`,
+    )
+    .bind(userId)
+    .all<{ name: string; proposed: number; asked: number }>()
+  const n = results.length
+  if (n === 0) return null
+  const one = results[0]
+  return {
+    kind: 'counter-offers',
+    title: n === 1 ? `${one.name} made a counter-offer` : `${n} counter-offers`,
+    body: n === 1
+      ? `${money(Number(one.proposed))} instead of ${money(Number(one.asked))}.`
+      : `From ${whoFrom(results.map((r) => r.name))}, waiting for your answer.`,
+    url: '/wallet/shared',
+    attention: true,
+  }
+}
+
+/** Payments someone recorded to you that you have not confirmed yet (BUG-038). */
+async function paymentsToConfirm(db: D1Database, userId: string): Promise<Notification | null> {
+  const { results } = await db
+    .prepare(
+      `SELECT u.username AS name, s.amount AS amount
+         FROM settlements s
+         JOIN users u ON u.id = s.from_user
+        WHERE s.to_user = ? AND s.status = 'awaiting_confirmation' AND s.chain_id IS NULL`,
+    )
+    .bind(userId)
+    .all<{ name: string; amount: number }>()
+  const n = results.length
+  if (n === 0) return null
+  const total = results.reduce((sum, r) => sum + Number(r.amount), 0)
+  return {
+    kind: 'payments',
+    title: n === 1 ? 'A payment to confirm' : `${n} payments to confirm`,
+    body: total > 0.005
+      ? `${whoFrom(results.map((r) => r.name))} paid you ${money(total)}. Confirm it arrived.`
+      // A pure netting moves no cash but still needs your agreement.
+      : `${whoFrom(results.map((r) => r.name))} settled up by netting. Confirm it.`,
     url: '/wallet/shared',
     attention: true,
   }
@@ -208,10 +277,10 @@ async function budgetThreshold(db: D1Database, userId: string): Promise<Notifica
     .prepare(
       `SELECT c.name AS name, b.limit_amount AS lim,
               COALESCE((
-                SELECT SUM(${EFFECTIVE_AMOUNT_SQL('t')})
+                SELECT MAX(0, SUM((${EFFECTIVE_AMOUNT_SQL('t')}) * ${SPEND_SIGN_SQL('t')}))
                   FROM transactions t
                  WHERE t.user_id = ? AND t.category_id = b.category_id
-                   AND t.type = 'expense' AND t.date >= ?
+                   AND ${SPEND_ROWS_SQL('t')} AND t.date >= ?
               ), 0) AS spent
          FROM budgets b
          JOIN categories c ON c.id = b.category_id
@@ -259,20 +328,25 @@ async function pendingInvites(db: D1Database, userId: string): Promise<Notificat
 
 /** Recurring bills falling due in the next week. */
 async function billsDue(db: D1Database, userId: string): Promise<Notification | null> {
-  const row = await db
-    .prepare(
-      // FEAT-068: a paused rule notifies nothing.
-      `SELECT COUNT(*) AS n FROM recurring_transactions
-        WHERE user_id = ? AND next_due_date >= ? AND next_due_date <= ? AND paused = 0`,
-    )
-    .bind(userId, todayStr(), businessDatePlus(7))
-    .first<{ n: number }>()
-  const n = Number(row?.n ?? 0)
+  // FEAT-068: a paused rule notifies nothing.
+  // BUG-031: only expense rules are bills; income (salary) is not.
+  const rows = (
+    await db
+      .prepare(
+        `SELECT merchant FROM recurring_transactions
+          WHERE user_id = ? AND type = 'expense' AND next_due_date >= ? AND next_due_date <= ? AND paused = 0
+          ORDER BY next_due_date, merchant`,
+      )
+      .bind(userId, todayStr(), businessDatePlus(7))
+      .all<{ merchant: string | null }>()
+  ).results
+  const n = rows.length
   if (n === 0) return null
+  const names = rows.slice(0, 3).map((r) => (r.merchant ?? '').trim() || 'Unnamed bill')
   return {
     kind: 'bills',
     title: n === 1 ? '1 bill due soon' : `${n} bills due soon`,
-    body: 'Falling due in the next seven days.',
+    body: `${names.join(', ')}${n > 3 ? ` and ${n - 3} more` : ''} — due in the next seven days.`,
     url: '/wallet/recurring',
     attention: true,
   }
@@ -342,7 +416,7 @@ export async function notificationsFor(
   userId: string,
   slot?: Slot,
 ): Promise<Notification[]> {
-  const morning = [dueReminders, nudges, captureSilence, pendingInvites, openClaims, capturesWaiting, billsDue, budgetThreshold, tasksDue]
+  const morning = [dueReminders, nudges, captureSilence, pendingInvites, openClaims, counterOffers, paymentsToConfirm, capturesWaiting, billsDue, budgetThreshold, tasksDue]
   const evening = [todaySpend]
   const checks = slot === 'morning' ? morning : slot === 'evening' ? evening : [securityAlert, ...morning, ...evening]
 
