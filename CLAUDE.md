@@ -393,9 +393,8 @@ deployment target but still running: it is the rollback of last resort.
 
 ### Released
 
-**Latest tag: `v3.23.0`** (2026-11-08): Import asks which account before
-saving, and Wallet → Imports lists every import as a batch that can be moved to
-another account or undone.
+**Latest tag: `v3.26.0`** (2026-12-20): every EP-11 wallet production-readiness
+bug (BUG-018 to BUG-040), PRs #305–#311.
 The full table with dates and contents is in
 [`docs/archive/project-history.md`](docs/archive/project-history.md#release-record).
 
