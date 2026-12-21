@@ -14,6 +14,7 @@ import { MarkAllSettledDialog } from './shared/MarkAllSettledDialog'
 import { SettleGroupPlan } from './shared/SettleGroupPlan'
 import { ChainSettleDialog } from './shared/ChainSettleDialog'
 import { ChainSettlements } from './shared/ChainSettlements'
+import { SplitRulesCard } from './shared/SplitRulesCard'
 import { useAppStore } from '@/stores/app.store'
 import { useWallet } from '@/hooks/useWallet'
 import { useToastStore } from '@/stores/toast.store'
@@ -471,6 +472,8 @@ export function SharedPage() {
             onChanged={loadAll}
           />
         )}
+
+        <SplitRulesCard />
 
         {groups.map((group) => {
           const history = historyByGroup[group.id] ?? []

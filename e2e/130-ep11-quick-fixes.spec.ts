@@ -58,7 +58,7 @@ test('BUG-022: overspent budgets show the real percentage', async ({ browser }) 
 test('BUG-019: Shared has no sample split rules card', async ({ browser }: { browser: Browser }) => {
   const page = await newAppPage(browser, '/wallet/shared')
   await page.waitForLoadState('networkidle')
-  await expect(page.getByTestId('split-rules')).toHaveCount(0)
+  await expect(page.getByTestId('split-rule-row')).toHaveCount(0)
   await expect(page.getByText('By income · 45 / 35 / 20')).toHaveCount(0)
   await page.context().close()
 })
