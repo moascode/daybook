@@ -1,15 +1,31 @@
 import { useEffect, useState } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import { router } from './router'
-import { api, ApiError, setUnauthorizedHandler } from '@/lib/api'
+import { api, ApiError, setEnrolmentOnlyHandler, setStepUpHandler, setUnauthorizedHandler } from '@/lib/api'
+import { StepUpModal } from '@/components/auth/StepUpModal'
+import { useStepUpStore } from '@/stores/step-up.store'
 import { useAppStore, type AuthUser } from '@/stores/app.store'
 import { useWalletStore } from '@/stores/wallet.store'
 import { useToastStore } from '@/stores/toast.store'
+import { AccessExpiredBanner } from '@/components/layout/AccessExpiredBanner'
 import { AuthPage } from '@/components/auth/AuthPage'
+import { EnrolmentPage } from '@/components/auth/EnrolmentPage'
 import { applyTheme } from '@/lib/theme'
 
 export default function App() {
+  return (
+    <>
+      <AccessExpiredBanner />
+      <AppContent />
+      <StepUpModal />
+    </>
+  )
+}
+
+function AppContent() {
   const [error, setError] = useState<string | null>(null)
+  // Status 0 = the request never reached the server (see api.ts).
+  const [networkError, setNetworkError] = useState(false)
   const [authChecked, setAuthChecked] = useState(false)
   const dbReady = useAppStore((s) => s.dbReady)
   const setDbReady = useAppStore((s) => s.setDbReady)
@@ -18,6 +34,8 @@ export default function App() {
   const setResolvedTheme = useAppStore((s) => s.setResolvedTheme)
   const user = useAppStore((s) => s.user)
   const setUser = useAppStore((s) => s.setUser)
+  const enrolmentOnly = useAppStore((s) => s.enrolmentOnly)
+  const setEnrolmentOnly = useAppStore((s) => s.setEnrolmentOnly)
 
   // If the session expires mid-use, any data request 401s — return to login.
   useEffect(() => {
@@ -28,26 +46,42 @@ export default function App() {
     return () => setUnauthorizedHandler(null)
   }, [setDbReady, setUser])
 
+  // FEAT-082: the server says this sign-in may only add a passkey.
+  useEffect(() => {
+    setEnrolmentOnlyHandler(() => setEnrolmentOnly(true))
+    return () => setEnrolmentOnlyHandler(null)
+  }, [setEnrolmentOnly])
+
+  // FEAT-081: a guarded action asks the person to re-confirm, then retries.
+  useEffect(() => {
+    setStepUpHandler((method) => useStepUpStore.getState().ask(method))
+    return () => setStepUpHandler(null)
+  }, [])
+
   // Boot: is there a session? Determines whether we show the app or AuthPage.
   useEffect(() => {
     api
-      .get<{ user: AuthUser }>('/auth/me')
-      .then(({ user }) => setUser(user))
+      .get<{ user: AuthUser; enrolmentOnly?: boolean }>('/auth/me')
+      .then(({ user, enrolmentOnly }) => {
+        setEnrolmentOnly(enrolmentOnly === true)
+        setUser(user)
+      })
       .catch((err: unknown) => {
         if (err instanceof ApiError && err.status === 401) {
           setUser(null) // not logged in — AuthPage will render
         } else {
           const message = err instanceof Error ? err.message : 'Unknown error'
           console.error('Server connection failed:', err)
+          setNetworkError(err instanceof ApiError && err.status === 0)
           setError(message)
         }
       })
       .finally(() => setAuthChecked(true))
-  }, [setUser])
+  }, [setUser, setEnrolmentOnly])
 
   // Once authenticated, load the user's saved theme and unblock the app.
   useEffect(() => {
-    if (!user) {
+    if (!user || enrolmentOnly) {
       setDbReady(false)
       return
     }
@@ -128,9 +162,10 @@ export default function App() {
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : 'Unknown error'
         console.error('Failed to load settings:', err)
+        setNetworkError(err instanceof ApiError && err.status === 0)
         setError(message)
       })
-  }, [user, setDbReady, setTheme])
+  }, [user, enrolmentOnly, setDbReady, setTheme])
 
   // Apply the theme to the document, mirror it to localStorage for the
   // pre-paint script, and publish the resolved value for chart colours.
@@ -149,7 +184,8 @@ export default function App() {
     return (
       <div className="flex h-screen items-center justify-center bg-surface-sunken">
         <div className="max-w-md rounded-xl bg-surface p-8 shadow-lg">
-          <h1 className="text-lg font-bold text-red-600">Database Error</h1>
+          {/* BUG-036: a network failure is not a database error. */}
+          <h1 className="text-lg font-bold text-red-600">{networkError ? "Can't reach Daybook" : "Couldn't load Daybook"}</h1>
           <p className="mt-2 text-sm text-fg-muted">{error}</p>
           <button
             className="mt-4 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-fg-on-accent hover:bg-brand-600"
@@ -162,7 +198,7 @@ export default function App() {
     )
   }
 
-  if (!authChecked || (user && !dbReady)) {
+  if (!authChecked || (user && !enrolmentOnly && !dbReady)) {
     return (
       <div className="flex h-screen items-center justify-center bg-surface-sunken">
         <div className="flex flex-col items-center gap-3">
@@ -176,6 +212,8 @@ export default function App() {
   if (!user) {
     return <AuthPage />
   }
+
+  if (enrolmentOnly) return <EnrolmentPage />
 
   return <RouterProvider router={router} />
 }

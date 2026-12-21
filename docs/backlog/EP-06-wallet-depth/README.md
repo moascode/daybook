@@ -1,4 +1,4 @@
-> **Status:** Open · **Filed:** 2026-09-16 · **Last verified:** 2026-10-10 · **Roadmap:** R8–R9
+> **Status:** Open · **Filed:** 2026-09-16 · **Last verified:** 2026-12-21 · **Roadmap:** R8–R9
 
 # EP-06 — Wallet depth
 
@@ -48,6 +48,7 @@ rendering specifically) closed by `e2e/87-wallet-accounts-depth.spec.ts`.
 | [FEAT-064](../../archive/ep-06-wallet-depth/FEAT-064-dashboard-settle-up-header.md) | Dashboard: page-header "Settle up" quick action | [PR #252](https://github.com/moascode/daybook/pull/252), 2026-10-09 — `Dashboard.tsx` |
 | [FEAT-065](../../archive/ep-06-wallet-depth/FEAT-065-accounts-composer.md) | Accounts: mount the transaction composer | [PR #252](https://github.com/moascode/daybook/pull/252), 2026-10-09 — `PageComposer.tsx`, `AccountsPage.tsx` |
 | [FEAT-069](../../archive/ep-06-wallet-depth/FEAT-069-shared-composer-and-activity-icons.md) | Shared: mount the transaction composer; category-coloured activity icons | Icons [PR #251](https://github.com/moascode/daybook/pull/251), 2026-10-07; composer [PR #252](https://github.com/moascode/daybook/pull/252), 2026-10-09 — `SharedActivity.tsx`, `SharedPage.tsx` |
+| [FEAT-108](../../archive/ep-06-wallet-depth/FEAT-108-reports-chart-values-and-totals.md) | Reports: hover values, category totals and peaks | [PR #314](https://github.com/moascode/daybook/pull/314), 2026-12-21 — `v3.28.0` |
 
 **2026-10-07.** FEAT-066 (Budgets), FEAT-067 (Goals), FEAT-068 (Recurring) and
 FEAT-070 (Reports) shipped — PRs #246–#249 — each to exact mock parity. In

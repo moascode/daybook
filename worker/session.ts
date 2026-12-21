@@ -1,6 +1,7 @@
 import type { Context } from 'hono'
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie'
 import type { AppEnv } from './types.ts'
+import { allowedForEnrolment, enrolmentOnlyError, ENROLMENT_TTL_MS } from './lib/enrolment-scope.ts'
 
 // Server-side sessions backed by the D1 `sessions` table, replacing
 // express-session + SqliteSessionStore.
@@ -14,12 +15,39 @@ import type { AppEnv } from './types.ts'
 // forged or tampered id is rejected before it ever reaches D1. All session state
 // lives in the row.
 
-const COOKIE = 'daybook_sid'
-const TTL_MS = 1000 * 60 * 60 * 24 * 30 // 30 days, matching server/index.ts:53
+// `__Host-` locks the cookie to this exact host (design §3.3). The old
+// `daybook_sid` is neither set nor read, so deploy signs everyone out once.
+const COOKIE = '__Host-daybook_sid'
+const IDLE_MS = 1000 * 60 * 60 * 24 * 7 // 7 days without use (owner decision, FEAT-076)
+const ABSOLUTE_MS = 1000 * 60 * 60 * 24 * 30 // 30 days from login, however active
+const TOUCH_MS = 1000 * 60 * 60 // last_seen_at / idle slide written at most hourly
 
 interface SessionRow {
-  sess: string
-  expire: number
+  user_id: string | null
+  auth_method: string | null
+  last_seen_at: number
+  idle_expires_at: number
+  absolute_expires_at: number
+}
+
+/** The id is only ever stored as SHA-256 hex (design 3.4). */
+async function hashSid(sid: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sid))
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** A coarse label, never the raw User-Agent. */
+export function deviceOf(c: Context<AppEnv>): string {
+  const ua = c.req.header('user-agent') ?? ''
+  const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android'
+    : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Unknown'
+  const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
+  return `${browser} on ${os}`
+}
+
+export function countryOf(c: Context<AppEnv>): string | null {
+  return (c.req.raw as { cf?: { country?: string } }).cf?.country ?? null
 }
 
 function secretOf(c: Context<AppEnv>): string {
@@ -37,105 +65,138 @@ function newSid(): string {
 }
 
 /**
- * Cookie attributes.
- *
- * `secure` follows the incoming request's own scheme rather than being a flat
- * `true`. In production, TLS is always terminated at Cloudflare's edge before
- * the Worker ever sees the request, so `c.req.url` reads `https:` there and
- * this is unconditionally secure — no `trust proxy`, no environment-dependent
- * flag to get wrong, exactly the "blocker 4.1 disappears" property from the
- * plan. But `wrangler dev` (local dev, e2e) serves plain `http://localhost`,
- * where a hardcoded `secure: true` cookie is silently dropped by the browser:
- * login returns 200, the session is created server-side, but the `Set-Cookie`
- * never gets stored, so the very next request reads as logged-out. Reading
- * the scheme off the request itself fixes both cases with no new env var.
- *
- * `sameSite: 'Lax'` matches today and is sufficient because the SPA and the
- * API share one origin.
+ * Cookie attributes. `__Host-` requires `Secure` and `Path=/` with no `Domain`;
+ * Chromium also accepts Secure cookies on plain-http localhost, which is how
+ * `wrangler dev` and the e2e harness run. `SameSite=Strict` is safe because the
+ * HTML and assets are static and need no cookie; only same-origin API calls do.
  */
-function cookieOpts(c: Context<AppEnv>) {
+function cookieOpts() {
   return {
     httpOnly: true,
-    secure: new URL(c.req.url).protocol === 'https:',
-    sameSite: 'Lax',
+    secure: true,
+    sameSite: 'Strict',
     path: '/',
   } as const
 }
 
+/** The signed cookie's session id, or null if absent or forged. */
+async function cookieSid(c: Context<AppEnv>): Promise<string | null> {
+  try {
+    const sid = await getSignedCookie(c, secretOf(c), COOKIE)
+    return sid || null
+  } catch {
+    return null
+  }
+}
+
+/** The caller's own session row key (the stored hash), or null. Never sent to a client. */
+export async function currentSessionKey(c: Context<AppEnv>): Promise<string | null> {
+  const sid = await cookieSid(c)
+  return sid ? hashSid(sid) : null
+}
+
+/** HMAC key for opaque, per-deployment session handles (FEAT-078). */
+export const sessionSecret = secretOf
+
+/** Clear the cookie without touching any row (the row was already deleted). */
+export function clearSessionCookie(c: Context<AppEnv>): void {
+  deleteCookie(c, COOKIE, cookieOpts())
+}
+
 /** The authenticated user id for this request, or null. */
 export async function readSession(c: Context<AppEnv>): Promise<string | null> {
-  let sid: string | false | undefined
-  try {
-    sid = await getSignedCookie(c, secretOf(c), COOKIE)
-  } catch {
-    return null
-  }
-  // getSignedCookie returns false when the signature does not verify.
+  const sid = await cookieSid(c)
   if (!sid) return null
+  const key = await hashSid(sid)
 
-  const row = await c.env.DB.prepare('SELECT sess, expire FROM sessions WHERE sid = ?')
-    .bind(sid)
+  // One primary-key lookup per request; the only write is the hourly touch.
+  const row = await c.env.DB.prepare(
+    'SELECT user_id, auth_method, last_seen_at, idle_expires_at, absolute_expires_at FROM sessions WHERE sid = ?',
+  )
+    .bind(key)
     .first<SessionRow>()
-  if (!row) return null
+  if (!row?.user_id) return null
 
-  if (row.expire < Date.now()) {
-    // Opportunistic cleanup — there is no cron sweeping this table.
-    await c.env.DB.prepare('DELETE FROM sessions WHERE sid = ?').bind(sid).run()
+  const now = Date.now()
+  if (row.idle_expires_at < now || row.absolute_expires_at < now) {
+    await c.env.DB.prepare('DELETE FROM sessions WHERE sid = ?').bind(key).run()
     return null
   }
 
-  try {
-    const parsed = JSON.parse(row.sess) as { userId?: string }
-    return parsed.userId ?? null
-  } catch {
-    // A corrupt row would otherwise fail every request for this sid.
-    await c.env.DB.prepare('DELETE FROM sessions WHERE sid = ?').bind(sid).run()
-    return null
+  // FEAT-082: an enrolment-only session is refused everywhere off its allow-list.
+  // Every authenticated route reads the session through here, so this is the one
+  // choke point. Thrown, so no handler can forget to check it.
+  if (row.auth_method === 'recovery' && !allowedForEnrolment(c.req.method, new URL(c.req.url).pathname)) {
+    throw enrolmentOnlyError()
   }
+
+  if (now - row.last_seen_at >= TOUCH_MS) {
+    const idle = Math.min(now + IDLE_MS, row.absolute_expires_at)
+    await c.env.DB.prepare('UPDATE sessions SET last_seen_at = ?, idle_expires_at = ? WHERE sid = ?')
+      .bind(now, idle, key)
+      .run()
+  }
+  return row.user_id
 }
 
 /**
  * Start a fresh session for `userId` and set the cookie.
  *
  * Always mints a NEW sid and deletes any session the caller already had. That
- * is session regeneration on authentication — the fixation defence the Express
- * routes get from `req.session.regenerate()` (server/routes/auth.ts:26-32).
- * Without it, an attacker who fixes a victim's pre-login sid still holds a
- * valid session id after the victim logs in.
+ * is session regeneration on authentication, the fixation defence: an attacker
+ * who fixes a victim's pre-login sid must not still hold a valid id afterwards.
  */
-export async function createSession(c: Context<AppEnv>, userId: string): Promise<void> {
+export async function createSession(
+  c: Context<AppEnv>,
+  userId: string,
+  how: { method: 'password' | 'passkey' | 'recovery'; credentialId?: string } = { method: 'password' },
+): Promise<void> {
   const secret = secretOf(c)
 
-  const previous = await getSignedCookie(c, secret, COOKIE).catch(() => false as const)
+  const previous = await cookieSid(c)
   if (previous) {
-    await c.env.DB.prepare('DELETE FROM sessions WHERE sid = ?').bind(previous).run()
+    await c.env.DB.prepare('DELETE FROM sessions WHERE sid = ?').bind(await hashSid(previous)).run()
   }
 
   const sid = newSid()
   const now = Date.now()
-  const expire = now + TTL_MS
+  // A recovery-code session (FEAT-082) lives ten minutes in total, idle or not.
+  const absolute = now + (how.method === 'recovery' ? ENROLMENT_TTL_MS : ABSOLUTE_MS)
+  const country = countryOf(c)
 
-  // The DELETE above only fires when the client presents its old cookie. A
-  // client that simply drops it — a cleared browser, a script, a device that is
-  // never used again — leaves an orphaned row that nothing would ever revisit,
-  // since readSession's opportunistic cleanup requires someone to present it.
-  // There is no cron sweeping this table, so login purges expired rows. One
-  // extra statement, on login only, and it bounds the table for free.
+  // There is no cron sweeping this table, so login purges dead rows: one extra
+  // statement, on login only, and it bounds the table. Legacy `sess` and
+  // `expire` are NOT NULL, so they are filled but never read.
   await c.env.DB.batch([
-    c.env.DB.prepare('DELETE FROM sessions WHERE expire < ?').bind(now),
+    c.env.DB.prepare('DELETE FROM sessions WHERE idle_expires_at < ? OR absolute_expires_at < ?').bind(now, now),
     c.env.DB
-      .prepare('INSERT INTO sessions (sid, sess, expire) VALUES (?, ?, ?)')
-      .bind(sid, JSON.stringify({ userId }), expire),
+      .prepare(
+        `INSERT INTO sessions (sid, sess, expire, user_id, created_at, last_seen_at, idle_expires_at,
+                               absolute_expires_at, auth_method, credential_id, device, country, step_up_at)
+         VALUES (?, '{}', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        await hashSid(sid), absolute, userId, now, now, Math.min(now + IDLE_MS, absolute), absolute,
+        how.method, how.credentialId ?? null, deviceOf(c), country, now, // a fresh sign-in is itself a step-up (FEAT-081)
+      ),
   ])
 
-  await setSignedCookie(c, COOKIE, sid, secret, { ...cookieOpts(c), maxAge: TTL_MS / 1000 })
+  await setSignedCookie(c, COOKIE, sid, secret, { ...cookieOpts(), maxAge: Math.floor((absolute - now) / 1000) })
 }
 
 /** Delete the session row and clear the cookie. */
 export async function destroySession(c: Context<AppEnv>): Promise<void> {
-  const sid = await getSignedCookie(c, secretOf(c), COOKIE).catch(() => false as const)
+  const sid = await cookieSid(c)
   if (sid) {
-    await c.env.DB.prepare('DELETE FROM sessions WHERE sid = ?').bind(sid).run()
+    await c.env.DB.prepare('DELETE FROM sessions WHERE sid = ?').bind(await hashSid(sid)).run()
   }
-  deleteCookie(c, COOKIE, cookieOpts(c))
+  deleteCookie(c, COOKIE, cookieOpts())
+}
+
+/** The `auth_method` of the caller's live session ('passkey', 'password', 'recovery'), or null. */
+export async function currentAuthMethod(c: Context<AppEnv>): Promise<string | null> {
+  const key = await currentSessionKey(c)
+  if (!key) return null
+  const row = await c.env.DB.prepare('SELECT auth_method FROM sessions WHERE sid = ?').bind(key).first<{ auth_method: string | null }>()
+  return row?.auth_method ?? null
 }

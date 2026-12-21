@@ -26,7 +26,7 @@ async function globalSetup() {
   // and this must wipe THAT shard's D1, not whatever happens to be on 5173.
   const port = process.env.E2E_PORT || '5173'
   const url = `http://localhost:${port}/api/test/reset`
-  const res = await fetch(url, { method: 'POST' })
+  const res = await fetch(url, { method: 'POST', headers: { Origin: `http://localhost:${port}` } })
   if (!res.ok) {
     // Loud, not silent. A skipped wipe reintroduces the slow accumulation this
     // exists to prevent, and the symptom would surface hours later somewhere

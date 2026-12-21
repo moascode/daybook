@@ -98,20 +98,20 @@ test.describe('capture endpoint', () => {
     await anon.dispose()
   })
 
-  test('rejects a non-positive or non-numeric amount', async ({ browser, baseURL }) => {
+  test('rejects a zero or non-numeric amount', async ({ browser, baseURL }) => {
     const page = await newAppPage(browser)
     const token = await tokenFor(page)
     const anon = await playwrightRequest.newContext({ baseURL })
 
     // 0.0 is the documented Apple bug; a decline arrives the same way. The
     // formatted variants matter because the currency parse must not be a hole
-    // in this filter: "RM 0.00" is a decline wearing a currency symbol, and a
-    // negative must not shed its sign and book as a payment. `true` is here
-    // because `Number(true)` was 1 — a boolean is not money.
-    for (const amount of [0, -5, 'abc', null, undefined, 'RM 0.00', '-RM 5.00', '(5.00)', 'RM', true]) {
+    // in this filter: "RM 0.00" is a decline wearing a currency symbol. `true`
+    // is here because `Number(true)` was 1 — a boolean is not money. Negatives
+    // are refunds since BUG-032 and are accepted (spec 135).
+    for (const amount of [0, 'abc', null, undefined, 'RM 0.00', 'RM', true]) {
       const res = await post(anon, token, { merchant: 'X', amount })
       expect(res.status(), `amount=${String(amount)}`).toBe(400)
-      expect((await res.json()).error).toContain('greater than zero')
+      expect((await res.json()).error).toContain('non-zero number')
     }
     expect(await (await page.request.get(`${API}/captures`)).json()).toHaveLength(0)
     await anon.dispose()

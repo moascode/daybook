@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Upload, FileSpreadsheet, Image as ImageIcon, X } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Select'
-import { parseCSV, detectColumns, buildImportRows, resolveMerchants } from '@/lib/csv'
+import { parseCSV, detectColumns, buildImportRows, resolveMerchants, parseAmount } from '@/lib/csv'
 import { suggestCategories, suggestionFitsType } from '@/lib/merchantSuggestions'
 import {
   extractPhotoBatch,
@@ -142,7 +142,7 @@ export function ImportModal({ open, onOpenChange, accounts, categories, hasAnthr
         setHeaders(parsed.headers)
         setRawRows(parsed.rows)
         setParseErrors(parsed.errors)
-        setMapping(detectColumns(parsed.headers))
+        setMapping((m) => ({ ...detectColumns(parsed.headers), invertSigns: m.invertSigns }))
       }
     },
     [file],
@@ -262,6 +262,12 @@ export function ImportModal({ open, onOpenChange, accounts, categories, hasAnthr
 
   const headerOptions = [{ value: '', label: '— None —' }, ...headers.map((h) => ({ value: h, label: h }))]
   const canReview = !!mapping.date && !!mapping.amount
+  // BUG-027: a card export lists charges as positive; say so rather than flip silently.
+  const mostlyPositive = useMemo(() => {
+    if (!mapping.amount || mapping.credit) return false
+    const parsed = rawRows.map((r) => parseAmount(r[mapping.amount ?? ''] ?? '')).filter((p) => p.amount > 0 && !p.marker)
+    return parsed.length >= 3 && parsed.filter((p) => !p.isNegative).length / parsed.length >= 0.8
+  }, [rawRows, mapping.amount, mapping.credit])
   const canExtractPhotos = photoFiles.length > 0
 
   return (
@@ -452,12 +458,21 @@ export function ImportModal({ open, onOpenChange, accounts, categories, hasAnthr
               />
             </div>
             <div className="maprow">
-              <span className="maprow-field">Amount<span className="req">*</span></span>
+              <span className="maprow-field">{mapping.credit ? 'Debit (money out)' : 'Amount'}<span className="req">*</span></span>
               <Select
                 aria-label="Amount column"
                 options={headerOptions}
                 value={mapping.amount ?? ''}
                 onChange={(e) => setMapping((m) => ({ ...m, amount: e.target.value || null }))}
+              />
+            </div>
+            <div className="maprow">
+              <span className="maprow-field">Credit (money in)</span>
+              <Select
+                aria-label="Credit column"
+                options={headerOptions}
+                value={mapping.credit ?? ''}
+                onChange={(e) => setMapping((m) => ({ ...m, credit: e.target.value || null }))}
               />
             </div>
             <div className="maprow">
@@ -478,7 +493,36 @@ export function ImportModal({ open, onOpenChange, accounts, categories, hasAnthr
                 onChange={(e) => setMapping((m) => ({ ...m, description: e.target.value || null }))}
               />
             </div>
+            <div className="maprow">
+              <span className="maprow-field">Status</span>
+              <Select
+                aria-label="Status column"
+                options={headerOptions}
+                value={mapping.status ?? ''}
+                onChange={(e) => setMapping((m) => ({ ...m, status: e.target.value || null }))}
+              />
+            </div>
           </div>
+
+          {!mapping.credit && (
+            <div className="mt-3">
+              <label className="header-toggle" style={{ marginBottom: 0 }}>
+                <input
+                  type="checkbox"
+                  data-testid="import-invert-signs"
+                  checked={!!mapping.invertSigns}
+                  onChange={(e) => setMapping((m) => ({ ...m, invertSigns: e.target.checked }))}
+                  style={{ width: 15, height: 15 }}
+                />
+                Card statement: charges are positive
+              </label>
+              {!mapping.invertSigns && mostlyPositive && (
+                <p className="mt-1 text-xs text-fg-subtle" data-testid="import-invert-hint">
+                  Most rows here are positive, so they would import as income. If this is a card statement, tick the box above so charges import as spending.
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="mt-4 flex items-center justify-between">
             <button

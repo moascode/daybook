@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { api } from '@/lib/api'
+import { unsubscribePushForLogout } from '@/lib/push'
 import { useAppStore } from '@/stores/app.store'
 import { useHouseholdStore } from '@/stores/household.store'
 import { useToastStore } from '@/stores/toast.store'
@@ -77,6 +78,7 @@ export function AccountMenu() {
   const handleLogout = useCallback(async () => {
     // Same call Settings → Profile & security's logout button makes — one
     // logout path, not two.
+    await unsubscribePushForLogout()
     await api.post('/auth/logout')
     setDbReady(false)
     setUser(null)

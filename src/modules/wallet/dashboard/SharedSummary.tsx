@@ -124,7 +124,7 @@ export function SharedSummary({ className }: { className?: string }) {
 
         {pendingClaimCount > 0 && (
           <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2.5 text-xs leading-relaxed text-fg">
-            {pendingClaimCount} claim{pendingClaimCount === 1 ? '' : 's'} waiting for you to review.
+            <span data-testid="shared-waiting">{pendingClaimCount} {pendingClaimCount === 1 ? 'item' : 'items'} waiting for you: claims to review, counter-offers to answer or payments to confirm.</span>
           </p>
         )}
 

@@ -17,7 +17,7 @@
  */
 import { parseISO, format } from 'date-fns'
 import { monthKey, shiftMonth } from '@/modules/wallet/dashboard/insights'
-import { countableAmount } from '@/hooks/useWallet'
+import { countableAmount, spendAmount } from '@/hooks/useWallet'
 import { accountBalanceAsOf } from '@/modules/wallet/accounts/insights'
 import { formatMYR } from '@/lib/utils'
 import type { Transaction, Category, Account } from '@/types/wallet.types'
@@ -45,6 +45,23 @@ export function earliestMonth(txns: Transaction[]): string | null {
     if (earliest === null || m < earliest) earliest = m
   }
   return earliest
+}
+
+/** "November" — the anchor month's name, used where the page once said "this month" (BUG-021). */
+export function monthName(month: string): string {
+  return format(parseISO(`${month}-01`), 'MMMM')
+}
+
+/**
+ * BUG-021: true when tracking began part-way through the first month (its
+ * earliest transaction falls after day 7), so that month's totals are partial
+ * and must not seed a trend. A week of slack keeps a month whose first
+ * transaction simply came a few days in.
+ */
+export function startsPartWay(txns: Transaction[]): boolean {
+  let earliest: string | null = null
+  for (const t of txns) if (earliest === null || t.date < earliest) earliest = t.date
+  return earliest !== null && Number(earliest.slice(8, 10)) > 7
 }
 
 /**
@@ -99,9 +116,9 @@ export function monthlyTotals(txns: Transaction[]): MonthlyTotals {
   for (const t of txns) {
     if (t.type === 'transfer') continue
     const m = monthKey(t.date)
-    const amt = countableAmount(t)
-    const target = t.type === 'income' ? income : expense
-    target.set(m, (target.get(m) ?? 0) + amt)
+    // BUG-024: a refund lowers that month's spending, never adds to income.
+    if (!t.isRefund && t.type === 'income') income.set(m, (income.get(m) ?? 0) + countableAmount(t))
+    else expense.set(m, (expense.get(m) ?? 0) + spendAmount(t))
   }
   return { income, expense }
 }
@@ -407,6 +424,10 @@ export interface CategoryTrendRow {
   label: string
   color: string
   sparkline: number[]
+  /** Over the picked window; in Share mode, % of the window's total spend. */
+  total: number
+  /** Highest month in the window; null when the window has no spend. */
+  peak: { value: number; month: string } | null
   average: number
   current: number
   changeLabel: string
@@ -443,7 +464,7 @@ export function categoryTrendRows(
   const anchor = months[months.length - 1]
   const keys = [...baselineByCategory.keys()].filter((key) => {
     const byMonth = categorySpendByMonth.get(key)
-    const hasWindowSpend = byMonth ? months.some((m) => (byMonth.get(m) ?? 0) > 0) : false
+    const hasWindowSpend = byMonth ? months.some((m) => (byMonth.get(m) ?? 0) !== 0) : false
     return hasWindowSpend || (baselineByCategory.get(key) ?? 0) > 0
   })
 
@@ -468,7 +489,8 @@ export function categoryTrendRows(
         changeLabel = formatPercentWhole(pctChange)
         chipClass = amountChangeChip(pctChange)
       }
-      return { key, label, color, sparkline, average: baseline, current, changeLabel, chipClass }
+      const total = sum(sparkline)
+      return { key, label, color, sparkline, total, peak: peakOf(sparkline, months), average: baseline, current, changeLabel, chipClass }
     }
 
     // Share mode: each figure as % of that month's total spend.
@@ -480,8 +502,10 @@ export function categoryTrendRows(
     const baselineShare = average(baselineMonthsShareValues(byMonth, totalSpendByMonth, baselineMonthsList))
     const currentShare = shareOf(anchor)
     const pts = currentShare - baselineShare
+    const windowSpend = sum(months.map((m) => totalSpendByMonth.get(m) ?? 0))
+    const total = windowSpend > 0 ? (sum(months.map((m) => byMonth.get(m) ?? 0)) / windowSpend) * 100 : 0
     return {
-      key, label, color, sparkline,
+      key, label, color, sparkline, total, peak: peakOf(sparkline, months),
       average: baselineShare, current: currentShare,
       changeLabel: `${formatSignedNumber(pts, 1)} pts`,
       chipClass: shareChangePtsChip(pts),
@@ -492,6 +516,11 @@ export function categoryTrendRows(
   // mode holds the baseline SHARE — a different scale) so the row order never
   // changes when the Amount/Share toggle is flipped.
   return rows.sort((a, b) => (baselineByCategory.get(b.key) ?? 0) - (baselineByCategory.get(a.key) ?? 0))
+}
+
+function peakOf(values: number[], months: string[]): CategoryTrendRow['peak'] {
+  const value = Math.max(0, ...values)
+  return value > 0 ? { value, month: months[values.indexOf(value)] } : null
 }
 
 // Share's baseline uses the SAME baseline months as Amount mode (up to 12
@@ -616,7 +645,7 @@ export function categoryLabelInfo(key: string, categories: Category[]): Category
 export function categorySpendByMonthMap(txns: Transaction[], categories: Category[]): Map<string, Map<string, number>> {
   const result = new Map<string, Map<string, number>>()
   for (const t of txns) {
-    if (t.type !== 'expense') continue
+    if (t.type !== 'expense' && !t.isRefund) continue // BUG-024: refunds net in
     const key = categoryLabelKeyFor(t.categoryId, categories)
     const month = monthKey(t.date)
     let byMonth = result.get(key)
@@ -624,7 +653,7 @@ export function categorySpendByMonthMap(txns: Transaction[], categories: Categor
       byMonth = new Map()
       result.set(key, byMonth)
     }
-    byMonth.set(month, (byMonth.get(month) ?? 0) + countableAmount(t))
+    byMonth.set(month, (byMonth.get(month) ?? 0) + spendAmount(t))
   }
   return result
 }

@@ -14,7 +14,7 @@ import { WhatChanged } from '@/modules/wallet/reports/WhatChanged'
 import { CashFlowTable } from '@/modules/wallet/reports/CashFlowTable'
 import { CategoryTrends } from '@/modules/wallet/reports/CategoryTrends'
 import {
-  anchorMonth, earliestMonth, windowMonths, windowRangeLabel, windowPhrase,
+  anchorMonth, earliestMonth, startsPartWay, monthName, windowMonths, windowRangeLabel, windowPhrase,
   monthlyTotals, pickSeries, sum, average, trendGrowth,
   gapSentenceParts, savingsRate, savingsRateSeries, weakestMonths, savingsSentence, topOverBaselineCategory,
   baselineMonths, categoryBaseline, categorySpendByMonthMap, categoryLabelInfo,
@@ -140,8 +140,14 @@ export function ReportsPage() {
   const spendSum = sum(spendSeries)
   const incomeAvg = average(incomeSeries)
   const spendAvg = average(spendSeries)
-  const incomeGrowth = trendGrowth(incomeSeries)
-  const spendGrowth = trendGrowth(spendSeries)
+  // BUG-021: a partial first month (tracking began mid-month) never seeds a trend.
+  const partialFirst = useMemo(() => startsPartWay(ownAccountTxnsAll), [ownAccountTxnsAll])
+  const trendFrom = partialFirst && months[0] === earliest ? 1 : 0
+  const trendIncome = useMemo(() => incomeSeries.slice(trendFrom), [incomeSeries, trendFrom])
+  const trendSpend = useMemo(() => spendSeries.slice(trendFrom), [spendSeries, trendFrom])
+  const incomeGrowth = trendGrowth(trendIncome)
+  const spendGrowth = trendGrowth(trendSpend)
+  const anchorName = monthName(anchor)
   const windowSavingsRate = savingsRate(incomeSum, spendSum)
 
   const rates = useMemo(() => savingsRateSeries(months, totals.income, totals.expense), [months, totals])
@@ -156,8 +162,8 @@ export function ReportsPage() {
   )
 
   const gapSentenceData = useMemo(
-    () => (months.length > 0 ? gapSentenceParts(incomeSeries, spendSeries, segmentPhrase, incomeSum - spendSum) : []),
-    [months, incomeSeries, spendSeries, segmentPhrase, incomeSum, spendSum],
+    () => (months.length > 0 ? gapSentenceParts(trendIncome, trendSpend, segmentPhrase, incomeSum - spendSum) : []),
+    [months, trendIncome, trendSpend, segmentPhrase, incomeSum, spendSum],
   )
 
   // Category spend-by-month (expense txns only) and the 12-month baseline
@@ -195,6 +201,14 @@ export function ReportsPage() {
     () => (hasEnoughBaseline ? categoryTrendRows(categorySpendByMonth, baseline, months, measure, totalSpendByMonth, labelInfoFor, baseMonths) : []),
     [hasEnoughBaseline, categorySpendByMonth, baseline, months, measure, totalSpendByMonth, labelInfoFor, baseMonths],
   )
+
+  // The totals row is the same maths over every expense as one pseudo-category.
+  const trendTotal = useMemo(() => {
+    if (!hasEnoughBaseline) return null
+    const all = new Map([['all', totals.expense]])
+    const info = () => ({ label: 'All spending', color: 'rgb(var(--fg))' })
+    return categoryTrendRows(all, categoryBaseline(all, baseMonths), months, 'amount', totals.expense, info, baseMonths)[0] ?? null
+  }, [hasEnoughBaseline, totals, baseMonths, months])
 
   const chartMonths = months.length > CHART_MAX_MONTHS ? months.slice(months.length - CHART_MAX_MONTHS) : months
   const chartIncome = useMemo(() => pickSeries(chartMonths, totals.income), [chartMonths, totals])
@@ -290,6 +304,7 @@ export function ReportsPage() {
             anchorRatePct={anchorRate === null ? null : anchorRate * 100}
             windowRatePct={windowSavingsRate === null ? null : windowSavingsRate * 100}
             sentence={savingsSentenceText}
+            anchorName={anchorName}
           />
 
           <WhatChanged
@@ -297,6 +312,7 @@ export function ReportsPage() {
             rows={whatChanged.rows}
             net={whatChanged.net}
             explainsMostLabel={whatChanged.explainsMostLabel}
+            anchorName={anchorName}
           />
 
           <CashFlowTable
@@ -312,7 +328,9 @@ export function ReportsPage() {
             measure={measure}
             onMeasureChange={setMeasure}
             windowLabel={`last ${months.length} months`}
-            monthCount={months.length}
+            months={months}
+            totalRow={trendTotal}
+            anchorName={anchorName}
           />
         </div>
       )}

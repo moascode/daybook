@@ -211,8 +211,8 @@ export function AccountForm({ open, onOpenChange, account, onSubmit }: AccountFo
               setForm((f) => ({ ...f, openingBalance: parseFloat(e.target.value) || 0 }))
             }
           />
-          <p className="mt-1 text-xs text-fg-subtle">
-            Starting balance — included in the computed balance. Can be negative.
+          <p className="mt-1 text-xs text-fg-subtle" data-testid="opening-balance-hint">
+            {form.type === 'card' ? 'For a card, enter what you owe as a negative amount, e.g. -500.' : 'Starting balance — included in the computed balance. Can be negative.'}
           </p>
         </div>
 

@@ -38,6 +38,7 @@ interface TokenRow {
   user_id: string
   label: string
   scope: string
+  expired: number
 }
 
 /**
@@ -51,7 +52,9 @@ export const requireCaptureToken: MiddlewareHandler<AppEnv> = async (c, next) =>
   if (!token) return c.json({ error: 'invalid capture token' }, 401)
 
   const row = await c.env.DB.prepare(
-    `SELECT id, user_id, label, scope FROM capture_tokens
+    `SELECT id, user_id, label, scope,
+            (expires_at IS NOT NULL AND expires_at <= datetime('now')) AS expired
+       FROM capture_tokens
       WHERE token_hash = ? AND revoked_at IS NULL`,
   )
     .bind(await hashToken(token))
@@ -60,6 +63,15 @@ export const requireCaptureToken: MiddlewareHandler<AppEnv> = async (c, next) =>
   // Same message for "no such token" and "revoked" — distinguishing them tells
   // an attacker which of their guesses once existed.
   if (!row) return c.json({ error: 'invalid capture token' }, 401)
+
+  // Distinct from "invalid": the holder already has the token, so naming the
+  // state leaks nothing, and the Shortcut must tell its owner what to do.
+  if (row.expired) {
+    return c.json(
+      { error: 'capture token expired — create a new one in Daybook under Settings > Connected devices and update the shortcut' },
+      401,
+    )
+  }
 
   c.set('userId', row.user_id)
   c.set('captureTokenId', row.id)
@@ -213,7 +225,13 @@ capture.post('/transaction', requireScope(SCOPE_CAPTURE_WRITE), async (c) => {
   // The header, not a body field — it is a standard, and this endpoint serves
   // many clients. Shortcuts has no UUID action, so the setup guide builds one
   // from actions that do exist (Format Date + amount in cents + Random Number).
-  const b = (await c.req.json().catch(() => ({}))) as CaptureBody
+  // BUG-032: a body that isn't JSON used to fall through to "Idempotency-Key
+  // required", which sent people hunting for the wrong problem.
+  const parsed: unknown = await c.req.json().catch(() => undefined)
+  if (parsed === undefined || parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return c.json({ error: 'the request body must be a JSON object' }, 400)
+  }
+  const b = parsed as CaptureBody
 
   // Header first — it is the conventional place and what a normal HTTP client
   // will send. The body field is an equal alternative, not a grudging fallback,
@@ -241,19 +259,27 @@ capture.post('/transaction', requireScope(SCOPE_CAPTURE_WRITE), async (c) => {
     )
   }
 
-  // Reject at the door rather than at review: a non-positive amount is how a
-  // DECLINED payment and the documented `0.0` bug both arrive, and neither is
-  // a transaction. Everything else is accepted and flagged instead, because
-  // dropping a row would lose a real payment.
-  const amount = parseCaptureAmount(b.amount)
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return c.json({ error: 'amount must be greater than zero' }, 400)
+  // Reject at the door rather than at review: zero is how a DECLINED payment
+  // and the documented `0.0` bug both arrive, and neither is a transaction.
+  // BUG-032: a NEGATIVE amount is a refund, not an error. Rejecting it lost
+  // the item on the phone, so it is booked as money in and reviewed in the
+  // Inbox like any other capture.
+  const signed = parseCaptureAmount(b.amount)
+  if (!Number.isFinite(signed) || Math.abs(signed) < 0.005) {
+    return c.json({ error: 'amount must be a non-zero number' }, 400)
   }
+  const amount = Math.abs(signed)
 
-  const type = b.type == null ? 'expense' : String(b.type)
-  if (!CAPTURE_TYPES.has(type)) {
+  const requestedType = b.type == null ? 'expense' : String(b.type)
+  if (!CAPTURE_TYPES.has(requestedType)) {
     return c.json({ error: 'type must be expense, income or transfer' }, 400)
   }
+  // A negative flips direction: expense → income (refund), income → expense
+  // (reversal). A transfer has no direction to flip, so a negative one is refused.
+  if (signed < 0 && requestedType === 'transfer') {
+    return c.json({ error: 'a transfer amount must be positive' }, 400)
+  }
+  const type = signed < 0 ? (requestedType === 'expense' ? 'income' : 'expense') : requestedType
 
   // Empty is allowed and flagged at review — Apple delivers a blank merchant
   // often enough that refusing it would silently drop real payments.

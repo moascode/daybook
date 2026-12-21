@@ -23,6 +23,8 @@ interface AppState {
   claudePanelOpen: boolean
   dbReady: boolean
   user: AuthUser | null
+  // FEAT-082: signed in with a recovery code, so the only thing allowed is adding a passkey.
+  enrolmentOnly: boolean
   // U-16: which first-run WelcomeCards the user has dismissed, keyed by their
   // 'onboarding_dismissed_*' settings key. Loaded once at boot from /settings.
   onboardingDismissed: Record<string, boolean>
@@ -43,6 +45,7 @@ interface AppState {
   setClaudePanelOpen: (open: boolean) => void
   setDbReady: (ready: boolean) => void
   setUser: (user: AuthUser | null) => void
+  setEnrolmentOnly: (enrolmentOnly: boolean) => void
   setOnboardingDismissed: (dismissed: Record<string, boolean>) => void
   markOnboardingDismissed: (key: string) => void
   setHasAnthropicKey: (hasKey: boolean) => void
@@ -62,6 +65,7 @@ export const useAppStore = create<AppState>((set) => ({
   claudePanelOpen: false,
   dbReady: false,
   user: null,
+  enrolmentOnly: false,
   onboardingDismissed: {},
   hasAnthropicKey: false,
   quickAddVersion: 0,
@@ -72,6 +76,7 @@ export const useAppStore = create<AppState>((set) => ({
   setClaudePanelOpen: (open) => set({ claudePanelOpen: open }),
   setDbReady: (ready) => set({ dbReady: ready }),
   setUser: (user) => set({ user }),
+  setEnrolmentOnly: (enrolmentOnly) => set({ enrolmentOnly }),
   setOnboardingDismissed: (dismissed) => set({ onboardingDismissed: dismissed }),
   markOnboardingDismissed: (key) =>
     set((s) => ({ onboardingDismissed: { ...s.onboardingDismissed, [key]: true } })),

@@ -573,14 +573,13 @@ async function finalizeChain(
   const confirmedAt = (await db.prepare(`SELECT datetime('now') AS t`).first<{ t: string }>())!.t
 
   const writes = [
-    // FINDING 4: the legacy POST /transaction-shares/:id/settle can move
-    // settled_amount (and settled_at) on a split this chain also touches,
-    // without changing status — so `status IN (...) AND settled_amount = ?`
-    // alone can still match (this hoisted read simply sees the legacy write
-    // as "current") while this write would still push the split past its
-    // share_amount. `settled_at IS NULL` catches the legacy write directly;
-    // the share_amount cap catches it even if some other path ever clears
-    // settled_at without resetting the amount.
+    // FINDING 4: the legacy POST /transaction-shares/:id/settle route is gone
+    // (BUG-015). This guard stays as defence in depth: a write that moved
+    // settled_amount (and settled_at) without changing status would still
+    // match `status IN (...) AND settled_amount = ?` against the hoisted read
+    // while pushing the split past its share_amount. `settled_at IS NULL`
+    // catches such a write directly; the share_amount cap catches it even if
+    // some other path clears settled_at without resetting the amount.
     ...applied.map((a) =>
       db
         .prepare(

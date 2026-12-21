@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Smartphone, Copy, Check } from 'lucide-react'
 import { api } from '@/lib/api'
+import { currentPushEndpoint } from '@/lib/push'
 import { errorMessage } from '@/lib/utils'
 import { useToastStore } from '@/stores/toast.store'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Select } from '@/components/ui/Select'
+import { Badge } from '@/components/ui/Badge'
 import { ConfirmDeleteModal } from '@/components/ui/ConfirmDeleteModal'
 
 const LOAD_FAILED = 'Could not load your connected devices.'
@@ -16,6 +19,28 @@ interface CaptureToken {
   created_at: string
   last_used_at: string | null
   revoked_at: string | null
+  expires_at: string | null
+}
+
+const EXPIRY_OPTIONS = [
+  { value: '', label: 'Never' },
+  { value: '30', label: '30 days' },
+  { value: '90', label: '90 days' },
+  { value: '365', label: '1 year' },
+]
+
+function parseUtc(iso: string): number {
+  return new Date(iso.replace(' ', 'T') + 'Z').getTime()
+}
+
+function isExpired(t: CaptureToken): boolean {
+  return !!t.expires_at && parseUtc(t.expires_at) <= Date.now()
+}
+
+function expiryText(t: CaptureToken): string {
+  if (!t.expires_at) return 'No expiry'
+  const date = new Date(parseUtc(t.expires_at)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return isExpired(t) ? `Expired ${date}` : `Expires ${date}`
 }
 
 function whenText(iso: string | null): string {
@@ -41,6 +66,7 @@ export function CaptureTokens() {
   const [tokens, setTokens] = useState<CaptureToken[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [label, setLabel] = useState('')
+  const [expiry, setExpiry] = useState('')
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   // Held in memory only, and only until the user navigates away. The server
@@ -91,10 +117,11 @@ export function CaptureTokens() {
     setCreating(true)
     setCreateError(null)
     try {
-      const created = await api.post<CaptureToken & { token: string }>('/capture-tokens', { label: trimmed })
+      const created = await api.post<CaptureToken & { token: string }>('/capture-tokens', { label: trimmed, expiresInDays: expiry ? Number(expiry) : undefined, pushEndpoint: await currentPushEndpoint() })
       setFreshToken(created.token)
       setCopied(false)
       setLabel('')
+      setExpiry('')
       await reload()
     } catch (err) {
       setCreateError(errorMessage(err, 'Could not create the token — please try again.'))
@@ -163,8 +190,8 @@ export function CaptureTokens() {
         </div>
       )}
 
-      <form className="mt-3 flex items-end gap-2" onSubmit={handleCreate}>
-        <div className="flex-1">
+      <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={handleCreate}>
+        <div className="min-w-40 flex-1">
           <Input
             label="Device name"
             value={label}
@@ -173,6 +200,13 @@ export function CaptureTokens() {
             data-testid="capture-token-label"
           />
         </div>
+        <Select
+          label="Expires after"
+          value={expiry}
+          onChange={(e) => setExpiry(e.target.value)}
+          options={EXPIRY_OPTIONS}
+          data-testid="capture-token-expiry"
+        />
         <Button type="submit" size="sm" disabled={creating} data-testid="capture-token-create">
           {creating ? 'Creating…' : 'Create token'}
         </Button>
@@ -192,8 +226,22 @@ export function CaptureTokens() {
           {active.map((t) => (
             <li key={t.id} className="flex items-center gap-3 py-2.5" data-testid="capture-token-row">
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm text-fg">{t.label}</div>
-                <div className="text-xs text-fg-subtle">Last used {whenText(t.last_used_at)}</div>
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-sm text-fg">{t.label}</span>
+                  {isExpired(t) && (
+                    <Badge variant="danger" data-testid="capture-token-expired">
+                      Expired
+                    </Badge>
+                  )}
+                </div>
+                <div className="text-xs text-fg-subtle">
+                  Last used {whenText(t.last_used_at)} · {expiryText(t)}
+                </div>
+                {isExpired(t) && (
+                  <div className="text-xs text-red-600">
+                    This device can no longer add transactions. Create a new token and update the shortcut.
+                  </div>
+                )}
               </div>
               <Button
                 type="button"

@@ -507,11 +507,13 @@ export function CsvReviewTable({
                   )
                 )}
 
-                {(row.isDuplicate ||
+                {(row.isDuplicate || row.skipReason ||
                   (row.pendingCaptureOf && row.pendingCaptureOf.length > 0) ||
                   (row.possibleDuplicateOf && row.possibleDuplicateOf.length > 0)) && (
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     {row.isDuplicate && <Badge variant="warning">Duplicate</Badge>}
+                    {/* BUG-039: say why a row came in unticked, rather than leave it unexplained. */}
+                    {row.skipReason && <span data-testid="csv-skip-reason"><Badge variant="warning">{row.skipReason}</Badge></span>}
                     {/* R18 gap 1 — a capture is WAITING for this payment. Worded
                         apart from the possible-duplicate hint below because it
                         says something different and more actionable: the ledger

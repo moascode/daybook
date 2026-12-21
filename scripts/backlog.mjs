@@ -82,7 +82,8 @@ function check() {
       // and a data model when it needs one. A single item may carry its own
       // design as <ITEM-ID>-design.md. These are how-docs, not items — they
       // never get an ID and never appear in the index.
-      if (SUPPORTING.has(name) || /^(?:FEAT|BUG|IDEA)-\d{3}-design\.md$/.test(name)) continue
+      // decisions-YYYY-MM-DD.md: an autonomous run's decision log, also not an item.
+      if (SUPPORTING.has(name) || /^(?:FEAT|BUG|IDEA)-\d{3}-design\.md$/.test(name) || /^decisions-\d{4}-\d{2}-\d{2}\.md$/.test(name)) continue
       const m = name.match(/^(FEAT|BUG|IDEA)-(\d{3})-/)
       if (!m) {
         problems.push(

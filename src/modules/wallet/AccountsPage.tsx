@@ -10,7 +10,7 @@ import { PageComposer } from '@/modules/wallet/composer/PageComposer'
 import { BalanceSummary } from '@/modules/wallet/accounts/BalanceSummary'
 import { NetWorthHistoryChart } from '@/modules/wallet/accounts/NetWorthHistoryChart'
 import {
-  computeComposition, computeMonthlyNetWorth, accountBalanceAsOf, accountMonthChange, accountLastActivityDate,
+  computeComposition, computeMonthlyNetWorth, accountBalanceAsOf, accountStartDate, accountMonthChange, accountLastActivityDate,
   sparklinePath,
 } from '@/modules/wallet/accounts/insights'
 import { monthBounds, monthKey, shiftMonth } from '@/modules/wallet/dashboard/insights'
@@ -88,7 +88,7 @@ export function AccountsPage() {
     if (netWorth === null || ownAccounts.length === 0) return null
     const currentMonth = monthKey(todayISO())
     const prevMonth = shiftMonth(currentMonth, -1)
-    const allExistedLastMonth = ownAccounts.every((a) => monthKey(a.createdAt) <= prevMonth)
+    const allExistedLastMonth = ownAccounts.every((a) => monthKey(accountStartDate(a, allTxns)) <= prevMonth)
     if (!allExistedLastMonth) return null
     const endOfLastMonth = monthBounds(prevMonth).to
     const priorNetWorth = ownAccounts.reduce((sum, a) => sum + accountBalanceAsOf(a, allTxns, endOfLastMonth), 0)
@@ -235,9 +235,8 @@ export function AccountsPage() {
           <section className="section" style={{ marginTop: 0 }}>
             <div className="section-head">
               <h2 className="section-title">Your accounts</h2>
-              {/* .section-action, not .page-actions — the latter is hidden below 680px
-                  (replaced by the FAB, which only handles Add), so a toggle placed there
-                  would be completely unreachable on mobile. This spot has no such rule. */}
+              {/* .section-action: the toggle belongs to this list, so it sits with it.
+                  (.page-actions was hidden on phones until BUG-034.) */}
               <button
                 type="button"
                 className="section-action"

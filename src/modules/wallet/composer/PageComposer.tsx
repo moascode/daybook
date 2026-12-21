@@ -64,7 +64,7 @@ export function PageComposer({ accounts, categories, defaultAccountId, onCreated
 
   const handleAddTransaction = useCallback(async (data: TransactionFormData) => {
     try {
-      await addTransaction(data)
+      await addTransaction({ ...data, applyRules: true })
     } catch (err) {
       addToast({ message: errorMessage(err, 'Could not save transaction — please try again.'), duration: 4000 })
       throw err // the write itself failed — keep the form open so the user can retry

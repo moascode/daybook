@@ -102,6 +102,9 @@ export default defineConfig({
   ],
   use: {
     baseURL: `http://localhost:${E2E_PORT}`,
+    // FEAT-071: the Worker rejects a non-GET with no Origin, and Playwright's
+    // page.request never sends one (a browser does). Send the app's own.
+    extraHTTPHeaders: { Origin: `http://localhost:${E2E_PORT}` },
     // Pin the browser to the app's business timezone — the same one
     // worker/lib.ts todayStr() is pinned to (B-11), so the clock the server
     // stamps rows with and the clock the client filters months by agree.

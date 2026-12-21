@@ -5,7 +5,6 @@ import { Users, ExternalLink, Check, Bell } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Tooltip } from '@/components/ui/Tooltip'
 import { SettleUpDialog } from './SettleUpDialog'
 import { ConfirmReceiptDialog } from './ConfirmReceiptDialog'
 import { PageComposer } from '@/modules/wallet/composer/PageComposer'
@@ -21,6 +20,7 @@ import { useToastStore } from '@/stores/toast.store'
 import { api } from '@/lib/api'
 import { cn, errorMessage, formatMYR } from '@/lib/utils'
 import { mapGroup, mapMember, mapSettlement, mapSplitClaim } from '@/lib/household.mappers'
+import { refreshClaimBadge } from '@/lib/claim-badge'
 import type { Group, GroupBalance, GroupMember, Settlement, SettlementChain, SettlePlan, SettleTransfer, SplitClaim } from '@/types/household.types'
 import type { TransactionFormData } from './TransactionForm'
 
@@ -172,6 +172,8 @@ export function SharedPage() {
         owedToMe: allBalances.filter((b) => b.toUserId === currentUserId).reduce((s, b) => s + b.amount, 0),
         iOwe: allBalances.filter((b) => b.fromUserId === currentUserId).reduce((s, b) => s + b.amount, 0),
       })
+      // Settling, confirming and undoing all end in loadAll; the badge counts payments now too.
+      void refreshClaimBadge()
     } catch {
       setLoadError(true)
     } finally {
@@ -234,8 +236,13 @@ export function SharedPage() {
   const anyHistory = allHistory.length > 0
   const outstandingOf = (claims: SplitClaim[]) =>
     claims.reduce((sum, c) => (c.state === 'settled' || c.state === 'rejected' ? sum : sum + c.outstanding), 0)
-  const grossOwedToMe = outstandingOf(claimsOwedToMe)
-  const grossIOwe = outstandingOf(claimsIOwe)
+  // BUG-038: money I've already sent but they haven't confirmed is not still owed by me.
+  // A netted payment also clears what they owed me, by its offset.
+  const myAwaiting = allHistory.filter((h) => h.status === 'awaiting_confirmation' && h.fromUserId === currentUserId)
+  const paidAwaiting = myAwaiting.reduce((sum, h) => sum + h.amount, 0)
+  const nettedAwaiting = myAwaiting.reduce((sum, h) => sum + h.offsetTotal, 0)
+  const grossOwedToMe = Math.max(0, outstandingOf(claimsOwedToMe) - nettedAwaiting)
+  const grossIOwe = Math.max(0, outstandingOf(claimsIOwe) - paidAwaiting - nettedAwaiting)
   const nothingOutstanding =
     totals.owedToMe < 0.005 && totals.iOwe < 0.005 && grossOwedToMe < 0.005 && grossIOwe < 0.005
   const allSettled = nothingOutstanding && (anyHistory || pairings.length > 0)
@@ -366,6 +373,9 @@ export function SharedPage() {
           <div className="min-w-[7rem] flex-1">
             <p className="text-xs text-fg-subtle">You owe</p>
             <p className="text-lg font-bold text-red-700" data-testid="headline-i-owe">{formatMYR(grossIOwe)}</p>
+            {paidAwaiting > 0.005 && (
+              <p className="text-xs text-fg-subtle" data-testid="headline-paid-awaiting">{formatMYR(paidAwaiting)} paid, waiting for confirmation</p>
+            )}
           </div>
           <div className="min-w-[7rem] flex-1 sm:border-l sm:border-line-subtle sm:pl-4">
             <p className="text-xs text-fg-subtle">Net</p>
@@ -461,26 +471,6 @@ export function SharedPage() {
             onChanged={loadAll}
           />
         )}
-
-        <section className="card card-pad c6" data-testid="split-rules">
-          <div className="card-head">
-            <div>
-              <div className="card-title">Split rules</div>
-              <div className="card-sub">Applied automatically when a transaction is marked shared</div>
-            </div>
-            <Tooltip label="Split rules aren't configurable yet">
-              <span style={{ marginLeft: 'auto' }}>
-                <Button variant="secondary" size="sm" disabled>Edit</Button>
-              </span>
-            </Tooltip>
-          </div>
-          <div className="kv"><span className="k">Rent &amp; utilities</span><span className="v">By income · 45 / 35 / 20</span></div>
-          <div className="kv"><span className="k">Groceries</span><span className="v">Equal split</span></div>
-          <div className="kv"><span className="k">Subscriptions</span><span className="v">Equal split</span></div>
-          <div className="kv"><span className="k">Everything else</span><span className="v">Not shared</span></div>
-          <div className="divider" style={{ marginTop: 'auto' }} />
-          <div style={{ fontSize: 'var(--t-sm)', color: 'rgb(var(--fg-subtle))' }}>Not configurable yet — every split is set per transaction.</div>
-        </section>
 
         {groups.map((group) => {
           const history = historyByGroup[group.id] ?? []

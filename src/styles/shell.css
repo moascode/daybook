@@ -488,6 +488,9 @@ html { scroll-padding-top: 64px; }
      A live selection has its own primary action and quick-add has nothing to
      add to it, so the FAB stands down while the bar is up. */
   body:has(.bulk-bar) .fab { display: none; }
+  /* BUG-035: z-index 51 put the FAB over a dialog's Save button. (A future
+     Radix Popover is also role="dialog" and would hide the FAB while open.) */
+  body:has([role="dialog"]) .fab { display: none; }
 }
 
 /* =====================================================================

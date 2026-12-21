@@ -535,36 +535,25 @@ test.describe('110 — chain settlement', () => {
     await closeTrio(f)
   })
 
-  test('case 10: over-settlement via the legacy settle route is refused by the chain CAS', async ({ browser }) => {
+  test('case 10: the legacy self-settle routes are gone and the chain still confirms', async ({ browser }) => {
     const f = await seedChainFixture(browser, 'over-settle')
     const chainId = await startChain(f)
     await confirmChain(f.b, chainId)
 
-    // The split B->C discharges (B owes C 40). The legacy route's ownership
-    // rule is `user_id = caller` on transaction_splits, i.e. the debtor —
-    // here, B.
     const bOwesC = await f.b.page.request
       .get(`${API}/transactions/splits/mine?state=awaiting_confirmation`)
-      .then((r) => r.json()) as { id: string; share_amount: number; settled_amount: number }[]
+      .then((r) => r.json()) as { id: string; share_amount: number }[]
     const victim = bOwesC.find((s) => s.share_amount === 40)!
 
-    const legacySettle = await f.b.page.request.post(`${API}/transaction-shares/${victim.id}/settle`)
-    expect(legacySettle.status(), await legacySettle.text()).toBe(200)
+    for (const who of [f.b, f.c]) {
+      for (const verb of ['settle', 'unsettle']) {
+        const res = await who.page.request.post(`${API}/transaction-shares/${victim.id}/${verb}`)
+        expect(res.status(), `${who.name} ${verb}`).toBe(404)
+      }
+    }
 
     const cConfirm = await confirmChain(f.c, chainId)
-    expect(cConfirm.status(), await cConfirm.text()).toBe(409)
-
-    // The legacy route only ever moves settled_amount/settled_at, never
-    // status — so this split's derived claim_state stays
-    // 'awaiting_confirmation' (still locked to the chain's own hop
-    // settlement), not 'settled'. Fetch it there.
-    const after = await f.b.page.request
-      .get(`${API}/transactions/splits/mine?state=awaiting_confirmation`)
-      .then((r) => r.json()) as { id: string; settled_amount: number; share_amount: number }[]
-    const victimAfter = after.find((s) => s.id === victim.id)!
-    expect(victimAfter).toBeTruthy()
-    expect(victimAfter.settled_amount).toBeCloseTo(victimAfter.share_amount, 2)
-    expect(victimAfter.settled_amount).not.toBeGreaterThan(victimAfter.share_amount + 0.005)
+    expect(cConfirm.status(), await cConfirm.text()).toBe(200)
 
     await closeTrio(f)
   })

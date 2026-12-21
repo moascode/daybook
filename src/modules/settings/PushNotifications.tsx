@@ -100,7 +100,13 @@ export function PushNotifications({ onUnavailable }: PushNotificationsProps = {}
       setSubscribed(true)
       addToast({ message: 'Notifications on. You will get a morning digest and an evening summary.' })
     } catch (err) {
-      addToast({ message: errorMessage(err, "Couldn't turn notifications on."), duration: 5000 })
+      const conflict = err instanceof Error && (err as { status?: number }).status === 409
+      addToast({
+        message: conflict
+          ? "This browser is registered to another Daybook user's notifications. Turn them off in that account first."
+          : errorMessage(err, "Couldn't turn notifications on."),
+        duration: 5000,
+      })
     } finally {
       setBusy(false)
     }

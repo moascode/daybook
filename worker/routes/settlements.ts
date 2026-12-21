@@ -524,13 +524,20 @@ settlements.post('/settlements', async (c) => {
   const applied: Discharge[] = [...debtorLines, ...creditorLines]
 
   // §9.7: a settlement leg inherits the original transaction's category, so the
-  // food budget sees food. Only when every split it clears agrees — one payment
-  // covering groceries and petrol has no honest single category, and picking
-  // either would quietly mis-attribute the other.
+  // food budget sees food. A payment covering several categories takes the one
+  // carrying the most money (BUG-037): leaving it uncategorised made a partner's
+  // whole share of household spending read "Uncategorised 100%". One leg per
+  // category would be exact, but the settlement row links exactly one leg.
   const categoryOf = (lines: Discharge[], pick: (l: Discharge) => number) => {
-    const touched = lines.filter((l) => pick(l) > 0.005)
-    const set = new Set(touched.map((l) => l.categoryId))
-    return set.size === 1 ? (touched[0]?.categoryId ?? null) : null
+    // '' buckets uncategorised money, so it can win too.
+    const byCategory = new Map<string, number>()
+    for (const l of lines) {
+      if (pick(l) > 0.005) byCategory.set(l.categoryId ?? '', (byCategory.get(l.categoryId ?? '') ?? 0) + pick(l))
+    }
+    let best = ''
+    let bestSum = 0
+    for (const [id, sum] of byCategory) if (sum > bestSum) { best = id; bestSum = sum }
+    return best || null
   }
   // Each person's netted expense is categorised from the claims THEY discharged,
   // not from the payment as a whole: Kakon nets off what he owed for Tumpa's
@@ -1229,40 +1236,4 @@ settlements.delete('/settlements/:id', async (c) => {
   ])
 
   return c.body(null, 204)
-})
-
-// POST /api/transaction-shares/:id/settle — manually mark a single share settled.
-settlements.post('/transaction-shares/:id/settle', async (c) => {
-  const id = c.req.param('id')
-  const share = await c.env.DB.prepare(
-    'SELECT id FROM transaction_splits WHERE id = ? AND user_id = ?',
-  )
-    .bind(id, c.get('userId'))
-    .first()
-  if (!share) return c.json({ error: 'share not found' }, 404)
-
-  await c.env.DB.prepare(
-    "UPDATE transaction_splits SET settled_amount = share_amount, settled_at = datetime('now') WHERE id = ?",
-  )
-    .bind(id)
-    .run()
-  return c.json({ ok: true })
-})
-
-// POST /api/transaction-shares/:id/unsettle
-settlements.post('/transaction-shares/:id/unsettle', async (c) => {
-  const id = c.req.param('id')
-  const share = await c.env.DB.prepare(
-    'SELECT id FROM transaction_splits WHERE id = ? AND user_id = ?',
-  )
-    .bind(id, c.get('userId'))
-    .first()
-  if (!share) return c.json({ error: 'share not found' }, 404)
-
-  await c.env.DB.prepare(
-    'UPDATE transaction_splits SET settled_amount = 0, settled_at = NULL WHERE id = ?',
-  )
-    .bind(id)
-    .run()
-  return c.json({ ok: true })
 })

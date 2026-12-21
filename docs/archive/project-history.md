@@ -1,4 +1,4 @@
-> **Status:** Archived · **Last verified:** 2026-11-09
+> **Status:** Archived · **Last verified:** 2026-09-16
 
 # Daybook — Project History
 
@@ -22,7 +22,7 @@ narrative; `CLAUDE.md` is the standing instruction. If the two ever disagree,
 
 ## Release record
 
-Reconciled against `git tag` on 2026-11-08. Regenerate with:
+Reconciled against `git tag` on 2026-12-21. Regenerate with:
 
 ```
 git for-each-ref --sort=-creatordate --format='%(refname:short) %(creatordate:short) %(subject)' refs/tags
@@ -30,8 +30,11 @@ git for-each-ref --sort=-creatordate --format='%(refname:short) %(creatordate:sh
 
 | Tag | Date | What |
 |---|---|---|
-| v3.25.0 | 2026-11-09 | Split rules match on description and tags as well as merchant/category/account, and may give the other person 100% — migration 0035; TransactionForm suggests the matching rule and applies it on one click (split created after save); Settings → Rules "Apply to past" previews and applies a rule to existing transactions (#296); quick add opens its form over the current page instead of navigating away (#295) |
-| v3.24.0 | 2026-11-09 | CSV review labels a matched row "Duplicate?" and ticks "update the existing entry" by default (#293); Wallet pages share Tasks' `.content` container, so widths and left edges match (#294) |
+| v3.28.0 | 2026-12-21 | Reports: hover/tap values on the charts; Category trends gains period totals, peaks and an All spending row (FEAT-108, #314) |
+| v3.27.0 | 2026-12-21 | EP-05 security hardening: sessions, passkeys, recovery (#303) |
+| v3.26.0 | 2026-12-20 | EP-11 wallet production readiness: all 23 bugs (BUG-018 to BUG-040) across PRs #305–#311 — refunds net spending, goals split the balance by priority, CSV Debit/Credit and card statements, Shared badge/bell and settle-up cap, phone layout, recurring resume skips missed charges and Post now catches duplicates, capture accepts refunds, rules apply to hand-entered rows, failed loads say so. Decisions: `docs/backlog/EP-11-wallet-production-readiness/decisions-2026-12-20.md` |
+| v3.25.0 | 2026-11-09 | Rules match on description and tags, with a form hint and apply-to-past (#296); quick add opens in place (#295) |
+| v3.24.0 | 2026-11-09 | CSV import labels duplicates and defaults to update (#293); Wallet pages share the Tasks page width (#294) |
 | v3.23.0 | 2026-11-08 | Import confirms the target account (with last-4) before saving (#290); Wallet → Imports: every import recorded as a batch, listed with its account, movable to another account in one go or undone — migration 0034; only the sidebar nav scrolls now, so Settings stays pinned (#291); a possible-duplicate row shows the matched amount and can update that entry instead of adding a second (#289) |
 | v3.22.2 | 2026-11-08 | Transfer merchant names drop the To/From prefix — the row's type already carries the direction (#288) |
 | v3.22.1 | 2026-11-08 | Transfers are named by counterparty: narratives were cut at the "/" in "A/C", so every counterparty got the same name (#287) |
