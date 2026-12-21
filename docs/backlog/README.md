@@ -46,7 +46,7 @@ every item under it still needed?* Both are answered in the epic's own file.
 | [EP-08](EP-08-trips-module/README.md) | Trips module | 8 | **Needs decision** |
 | [EP-09](EP-09-day-module/README.md) | Day module | 6 | Open |
 | [EP-10](EP-10-cross-cutting/README.md) | Cross-cutting | 4 | Open |
-| [EP-11](EP-11-wallet-production-readiness/README.md) | Wallet production readiness | 44 | Open |
+| [EP-11](EP-11-wallet-production-readiness/README.md) | Wallet production readiness | 45 | Open |
 
 ## Items, by epic
 
@@ -191,6 +191,7 @@ files.
 | [BUG-038](EP-11-wallet-production-readiness/BUG-038-shared-notifications-and-badges.md) | Bug | Shared badge never clears and the bell is silent on counter-offers and payments | Shipped — [PR #308](https://github.com/moascode/daybook/pull/308) |
 | [BUG-039](EP-11-wallet-production-readiness/BUG-039-csv-junk-rows-imported.md) | Bug | CSV import pre-ticks failed, invalid-date and total rows | Shipped — [PR #306](https://github.com/moascode/daybook/pull/306) |
 | [BUG-040](EP-11-wallet-production-readiness/BUG-040-rules-skip-manual-entries.md) | Bug | Merchant rules don't apply to hand-entered transactions | Shipped — [PR #310](https://github.com/moascode/daybook/pull/310) |
+| [BUG-041](EP-11-wallet-production-readiness/BUG-041-uncategorised-filter-includes-transfers.md) | Bug | The Uncategorised filter includes transfers | Shipped — [PR #316](https://github.com/moascode/daybook/pull/316) |
 | [FEAT-087](EP-11-wallet-production-readiness/FEAT-087-reconcile-balance.md) | Feature | Reconcile an account to its real balance | Yes — the biggest gap; nothing catches drift |
 | [FEAT-088](EP-11-wallet-production-readiness/FEAT-088-confirm-variable-bills.md) | Feature | Confirm variable recurring bills before posting | Yes |
 | [FEAT-089](EP-11-wallet-production-readiness/FEAT-089-yearly-recurrence.md) | Feature | Yearly recurring bills | Yes — road tax and insurance cannot be entered |

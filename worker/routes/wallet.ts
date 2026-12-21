@@ -735,7 +735,8 @@ function applyFilters(
       clauses.push(`${col('category_id')} IN (${realIds.map(() => '?').join(', ')})`)
       binds.push(...realIds)
     }
-    if (categoryIds.includes('__uncategorised__')) clauses.push(`${col('category_id')} IS NULL`)
+    // Transfers are never categorised, so they are not "uncategorised" money.
+    if (categoryIds.includes('__uncategorised__')) clauses.push(`(${col('category_id')} IS NULL AND ${col('type')} != 'transfer')`)
     conditions.push(`(${clauses.join(' OR ')})`)
   }
 
