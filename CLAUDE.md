@@ -393,8 +393,8 @@ deployment target but still running: it is the rollback of last resort.
 
 ### Released
 
-**Latest tag: `v3.26.0`** (2026-12-20): every EP-11 wallet production-readiness
-bug (BUG-018 to BUG-040), PRs #305–#311.
+**Latest tag: `v3.28.0`** (2026-12-21): Reports hover values, category totals and
+peaks (FEAT-108, PR #314). `v3.27.0` shipped EP-05 security hardening (PR #303).
 The full table with dates and contents is in
 [`docs/archive/project-history.md`](docs/archive/project-history.md#release-record).
 
