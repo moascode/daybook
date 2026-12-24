@@ -110,6 +110,9 @@ CREATE TABLE IF NOT EXISTS settings (
 --                          for the pre-paint script in index.html — see [`theming.md`](theming.md))
 -- 'hide_completed'      → '0' | '1'
 -- 'default_account_id'  → UUID of preferred account
+-- 'review_bookmark_transactions' | 'review_bookmark_shared'
+--                       → 'YYYY-MM-DD|<id>' of the last row reviewed on that page
+--                          (transaction id | split id)
 ```
 
 ### Default category seed data

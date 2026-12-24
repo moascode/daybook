@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { format, parseISO } from 'date-fns'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { Trash2, ArrowRightLeft, CircleDashed, Pencil, Scissors, Users, MoreHorizontal } from 'lucide-react'
+import { Trash2, ArrowRightLeft, Bookmark, CircleDashed, Pencil, Scissors, Users, MoreHorizontal } from 'lucide-react'
 import { cn, formatMYR } from '@/lib/utils'
 import { CategoryIcon, categoryTint, resolveCategoryIconKey } from '@/lib/categoryIcon'
 import { incomeAmount, spendAmount } from '@/hooks/useWallet'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { ReviewBookmarkMarker } from '@/modules/wallet/ReviewBookmarkMarker'
 import type { Transaction, Account, Category, DailyGroup } from '@/types/wallet.types'
 
 interface TransactionListProps {
@@ -24,6 +25,11 @@ interface TransactionListProps {
   onToggleDay?: (ids: string[]) => void
   /** Row to ring and scroll to — set by /wallet?txn=<id> deep links. */
   highlightId?: string
+  /** Row the viewer last reviewed — a "You left off here" line follows it. */
+  bookmarkId?: string
+  /** Offered on every row, read-only ones included: it changes nothing on the
+   *  transaction itself. */
+  onBookmark?: (transaction: Transaction) => void
   /** Forces every row read-only regardless of account permissions — for a
    *  summary surface (e.g. the dashboard's "Recent activity") that should
    *  never offer edit/delete/split. */
@@ -85,6 +91,7 @@ function TransactionRow({
   onEdit,
   onSplit,
   onDelete,
+  onBookmark,
   isSelected,
   onToggleSelect,
   highlighted,
@@ -96,6 +103,7 @@ function TransactionRow({
   onEdit?: (t: Transaction) => void
   onSplit?: (t: Transaction) => void
   onDelete?: (t: Transaction) => void
+  onBookmark?: (t: Transaction) => void
   isSelected?: boolean
   onToggleSelect?: (id: string) => void
   highlighted?: boolean
@@ -254,12 +262,12 @@ function TransactionRow({
         )}
       </span>
 
-      {/* Row actions — hidden in select mode and on read-only shared rows.
+      {/* Row actions — a read-only shared row offers only the review bookmark.
           A single "More" trigger (mockup parity: proposal-v2/transactions.html
           uses one ⋯ icon-btn per row, not a row of separate icons) opening a
           dropdown with Split/Edit/Delete — same actions as before, one entry
           point instead of three always-visible buttons. */}
-      {!readOnly && (
+      {(!readOnly || onBookmark) && (
         <div
           className="trow-actions flex-shrink-0 items-center gap-0.5 text-fg-faint transition-colors group-hover:text-fg-muted"
           onClick={(e) => e.stopPropagation()}
@@ -283,10 +291,19 @@ function TransactionRow({
                 sideOffset={4}
                 align="end"
               >
+                {onBookmark && (
+                  <DropdownMenu.Item
+                    className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-fg-muted outline-none hover:bg-surface-sunken focus:bg-surface-sunken"
+                    onSelect={() => onBookmark(transaction)}
+                  >
+                    <Bookmark className="h-3.5 w-3.5 text-fg-faint" />
+                    Left off here
+                  </DropdownMenu.Item>
+                )}
                 {/* U-6: hide split on transfers. U-07: hide it entirely when
                     the user has no household group to split with (onSplit is
                     undefined). */}
-                {transaction.type !== 'transfer' && onSplit && (
+                {!readOnly && transaction.type !== 'transfer' && onSplit && (
                   <DropdownMenu.Item
                     className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-fg-muted outline-none hover:bg-surface-sunken focus:bg-surface-sunken"
                     data-testid="split-transaction-btn"
@@ -296,6 +313,7 @@ function TransactionRow({
                     Split transaction
                   </DropdownMenu.Item>
                 )}
+                {!readOnly && <>
                 <DropdownMenu.Item
                   className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-fg-muted outline-none hover:bg-surface-sunken focus:bg-surface-sunken"
                   onSelect={() => onEdit?.(transaction)}
@@ -310,6 +328,7 @@ function TransactionRow({
                   <Trash2 className="h-3.5 w-3.5" />
                   Delete transaction
                 </DropdownMenu.Item>
+                </>}
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
@@ -330,6 +349,8 @@ export function TransactionList({
   onToggleSelect,
   onToggleDay,
   highlightId,
+  bookmarkId,
+  onBookmark,
   readOnly,
   showDayTotals = true,
   sortDir = 'newest',
@@ -394,19 +415,22 @@ export function TransactionList({
 
             {/* Transactions in this day */}
             {group.transactions.map((t) => (
-              <TransactionRow
-                key={t.id}
-                transaction={t}
-                accounts={accounts}
-                categories={categories}
-                onEdit={onEdit}
-                onSplit={onSplit}
-                onDelete={onDelete}
-                isSelected={selectedIds?.has(t.id)}
-                onToggleSelect={onToggleSelect}
-                highlighted={highlightId === t.id}
-                forcedReadOnly={readOnly}
-              />
+              <Fragment key={t.id}>
+                <TransactionRow
+                  transaction={t}
+                  accounts={accounts}
+                  categories={categories}
+                  onEdit={onEdit}
+                  onSplit={onSplit}
+                  onDelete={onDelete}
+                  onBookmark={onBookmark}
+                  isSelected={selectedIds?.has(t.id)}
+                  onToggleSelect={onToggleSelect}
+                  highlighted={highlightId === t.id}
+                  forcedReadOnly={readOnly}
+                />
+                {bookmarkId === t.id && <ReviewBookmarkMarker />}
+              </Fragment>
             ))}
           </Fragment>
         )
