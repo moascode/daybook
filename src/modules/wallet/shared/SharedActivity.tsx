@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
-import { Ban, Check, Receipt, Undo2, X } from 'lucide-react'
+import { Ban, Bookmark, Check, Receipt, Undo2, X } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { BulkActionBar } from '@/components/ui/BulkActionBar'
@@ -11,6 +11,8 @@ import { useToastStore } from '@/stores/toast.store'
 import { acceptProposal, approveSplit, approveSplits, cancelSplit, rejectSplit, unapproveSplit } from '@/hooks/useSplits'
 import { cn, errorMessage, formatMYR } from '@/lib/utils'
 import { CategoryIcon, categoryTint, resolveCategoryIconKey } from '@/lib/categoryIcon'
+import { bookmarkMissingMessage, scrollToReviewBookmark, useReviewBookmark } from '@/hooks/useReviewBookmark'
+import { JumpToBookmarkButton, ReviewBookmarkMarker } from '@/modules/wallet/ReviewBookmarkMarker'
 import { SplitDetailModal } from './SplitDetailModal'
 import { RejectClaimModal } from './RejectClaimModal'
 import { computeSettleEligibility } from './bulkSettleEligibility'
@@ -128,6 +130,8 @@ export function SharedActivity({
   const [detailRow, setDetailRow] = useState<ActivityRow | null>(null)
   const [busy, setBusy] = useState(false)
   const [visibleCount, setVisibleCount] = useState(20)
+  const { bookmark, saveBookmark } = useReviewBookmark('review_bookmark_shared')
+  const [jump, setJump] = useState<{ id: string } | null>(null)
   // Snapshot for the bulk-settle flow: which splits, who, and the sum to
   // prefill — captured at "Settle" click time so the dialog below renders
   // off a stable value rather than recomputing from a selection that keeps
@@ -169,7 +173,27 @@ export function SharedActivity({
     if (status === 'open') return r.state === 'pending' || r.state === 'approved' || r.state === 'awaiting_confirmation'
     return true
   })
-  const visible = filtered.slice(0, visibleCount)
+  // A row being jumped to can sit past the "Load more" cut — reveal that far.
+  const shownCount = Math.max(visibleCount, filtered.findIndex((r) => r.id === jump?.id) + 1)
+  const visible = filtered.slice(0, shownCount)
+
+  useEffect(() => {
+    if (jump) scrollToReviewBookmark()
+  }, [jump])
+
+  function jumpToBookmark() {
+    if (!bookmark) return
+    if (!rows.some((r) => r.id === bookmark.id)) {
+      addToast({ message: bookmarkMissingMessage(bookmark) })
+      return
+    }
+    if (!filtered.some((r) => r.id === bookmark.id)) {
+      setStatus('all')
+      setMemberFilter([])
+    }
+    setJump({ id: bookmark.id })
+  }
+
   const openCount = rows.filter((r) => r.state === 'pending' || r.state === 'approved' || r.state === 'awaiting_confirmation').length
   const settledCount = rows.filter((r) => r.state === 'settled').length
   const rejectedCount = rows.filter((r) => r.state === 'rejected').length
@@ -340,6 +364,7 @@ export function SharedActivity({
       <div className="card-head" style={{ padding: 'var(--s4) var(--s4) 0' }}>
         <div className="card-title">Shared activity</div>
         <div className="filters" style={{ marginLeft: 'auto' }}>
+          {bookmark && <JumpToBookmarkButton onClick={jumpToBookmark} />}
           <MultiSelect
             options={memberOptions}
             selected={memberFilter}
@@ -388,9 +413,9 @@ export function SharedActivity({
           const categoryColor = row.categoryColor ?? category?.color ?? null
 
           return (
+            <Fragment key={row.id}>
             <div
               className="lrow lrow--activity cursor-pointer"
-              key={row.id}
               data-testid="split-row"
               data-state={row.state}
               onClick={() => setDetailRow(row)}
@@ -408,7 +433,7 @@ export function SharedActivity({
                 )}
                 <ActivityAvatar row={row} category={category} palette={palette} />
                 <div style={{ minWidth: 0 }}>
-                  <div className="flex min-w-0 items-center gap-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5 max-[680px]:flex-wrap">
                     <span className="tname min-w-0" data-testid="split-row-link">{title}</span>
                     <StatusChip state={row.state} />
                   </div>
@@ -484,8 +509,13 @@ export function SharedActivity({
                     <Check className="h-3.5 w-3.5 text-positive-600" />
                   </RowActionIcon>
                 )}
+                <RowActionIcon label="Left off here" testId="claim-bookmark" onClick={() => saveBookmark(row)}>
+                  <Bookmark className="h-3.5 w-3.5" />
+                </RowActionIcon>
               </div>
             </div>
+            {bookmark?.id === row.id && <ReviewBookmarkMarker />}
+            </Fragment>
           )
         })}
 
@@ -495,7 +525,7 @@ export function SharedActivity({
             {openCount} open · {settledCount} settled · {rejectedCount} rejected
           </span>
           {filtered.length > visible.length && (
-            <Button variant="secondary" style={{ marginLeft: 'auto' }} onClick={() => setVisibleCount((n) => n + 20)}>
+            <Button variant="secondary" style={{ marginLeft: 'auto' }} onClick={() => setVisibleCount(shownCount + 20)}>
               Load more
             </Button>
           )}

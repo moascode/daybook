@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { BulkActionBar } from '@/components/ui/BulkActionBar'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { TransactionList } from '@/modules/wallet/TransactionList'
+import { JumpToBookmarkButton } from '@/modules/wallet/ReviewBookmarkMarker'
 import { TransactionForm } from '@/modules/wallet/TransactionForm'
 import { ExportModal } from '@/modules/wallet/ExportModal'
 import { BulkSplitDialog } from '@/modules/wallet/BulkSplitDialog'
@@ -28,6 +29,7 @@ import { useWalletStore } from '@/stores/wallet.store'
 import { useAppStore } from '@/stores/app.store'
 import { useToastStore } from '@/stores/toast.store'
 import { useCrudModal } from '@/hooks/useCrudModal'
+import { bookmarkMissingMessage, scrollToReviewBookmark, useReviewBookmark, type ReviewBookmark } from '@/hooks/useReviewBookmark'
 import { api } from '@/lib/api'
 import { cn, formatMYR, errorMessage, monthRange, dateRangePreset } from '@/lib/utils'
 import { UNCATEGORISED } from '@/modules/wallet/dashboard/insights'
@@ -308,10 +310,33 @@ export function WalletPage() {
     () => (sortDir === 'oldest' ? [...transactions].reverse() : transactions),
     [transactions, sortDir],
   )
+
+  // Review bookmark. `before` is the list as it stood at the click: a jump that
+  // had to clear the filters waits for a different one before giving up.
+  const { bookmark, saveBookmark } = useReviewBookmark('review_bookmark_transactions')
+  const [jump, setJump] = useState<{ target: ReviewBookmark; before: Transaction[] } | null>(null)
+  const handledJumpRef = useRef<typeof jump>(null)
+
+  // A row being jumped to (bookmark, or a ?txn= deep link) can sit past the
+  // "Load more" cut, so reveal at least that far.
+  const revealId = jump?.target.id ?? searchParams.get('txn')
+  const shownCount = Math.max(visibleCount, orderedTransactions.findIndex((t) => t.id === revealId) + 1)
   const visibleTransactions = useMemo(
-    () => orderedTransactions.slice(0, visibleCount),
-    [orderedTransactions, visibleCount],
+    () => orderedTransactions.slice(0, shownCount),
+    [orderedTransactions, shownCount],
   )
+
+  useEffect(() => {
+    if (!jump || handledJumpRef.current === jump) return
+    if (transactions.some((t) => t.id === jump.target.id)) {
+      scrollToReviewBookmark()
+    } else if (transactions !== jump.before) {
+      addToast({ message: bookmarkMissingMessage(jump.target) })
+    } else {
+      return // the unfiltered list is still loading
+    }
+    handledJumpRef.current = jump
+  }, [jump, transactions, addToast])
 
   useEffect(() => {
     const accountParam = searchParams.get('account')
@@ -726,6 +751,14 @@ export function WalletPage() {
     })
   }, [setFilters])
 
+  function jumpToBookmark(target: ReviewBookmark) {
+    if (!transactions.some((t) => t.id === target.id)) {
+      clearAllFilters()
+      setFilters({ dateFrom: '', dateTo: '' })
+    }
+    setJump({ target, before: transactions })
+  }
+
   function viewOptionLabel(v: string) {
     if (v === 'shared-with-me') return 'Shared with me'
     if (v === 'shared-with-others') return 'Shared with others'
@@ -815,6 +848,11 @@ export function WalletPage() {
         <span className="page-sub hide-mobile">
           {transactions.length} in range · {dateRangeSubtitle}
         </span>
+        {bookmark && (
+          <div className="ml-auto">
+            <JumpToBookmarkButton onClick={() => jumpToBookmark(bookmark)} />
+          </div>
+        )}
       </div>
 
       {/* R7: the composer replaces the old "Add Transaction" button as the
@@ -1252,6 +1290,8 @@ export function WalletPage() {
               onToggleSelect={handleToggleSelect}
               onToggleDay={handleToggleDay}
               highlightId={searchParams.get('txn') ?? undefined}
+              bookmarkId={bookmark?.id}
+              onBookmark={saveBookmark}
               sortDir={sortDir}
             />
             <div className="divider" />
@@ -1259,12 +1299,12 @@ export function WalletPage() {
               <span className="text-sm text-fg-subtle">
                 Showing {visibleTransactions.length} of {transactions.length}
               </span>
-              {visibleCount < transactions.length && (
+              {shownCount < transactions.length && (
                 <Button
                   variant="secondary"
                   size="sm"
                   className="ml-auto"
-                  onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                  onClick={() => setVisibleCount(shownCount + PAGE_SIZE)}
                   data-testid="load-more-transactions"
                 >
                   Load more

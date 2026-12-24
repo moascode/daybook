@@ -92,11 +92,18 @@ td:last-child, th:last-child { padding-right: 0; }
    Recurring/Reports also use with a single icon. Always visible (no
    hover-reveal): the actions are the point of the row, not a hover reward.
    .lhead--activity carries the exact same columns so the header stays lined
-   up with the data rows under it. */
-.lrow--activity, .lhead--activity { grid-template-columns: 1fr 128px 116px 104px 92px 100px; }
-.lrow--activity .trow-actions { opacity: 1; }
-@media (max-width: 1080px) { .lrow--activity, .lhead--activity { grid-template-columns: 1fr 110px 96px 100px; } }
-@media (max-width: 680px) { .lrow--activity, .lhead--activity { grid-template-columns: 1fr auto; } }
+   up with the data rows under it. Doubled class: the base .lrow rules come
+   later in this file and would otherwise win. */
+.lrow.lrow--activity, .lhead.lhead--activity { grid-template-columns: 1fr 128px 116px 104px 92px 100px; }
+.lrow.lrow--activity .trow-actions { opacity: 1; }
+@media (max-width: 1080px) { .lrow.lrow--activity, .lhead.lhead--activity { grid-template-columns: 1fr 110px 96px 100px; } }
+@media (max-width: 680px) {
+  .lrow.lrow--activity { grid-template-columns: minmax(0, 1fr) auto; }
+  /* Both amounts stack beside the title and the icons get their own line:
+     sharing a column with three touch-sized icons left the title no width. */
+  .lrow.lrow--activity .tlead { grid-row: 1 / span 2; }
+  .lrow.lrow--activity .trow-actions { grid-column: 1 / -1; justify-self: end; }
+}
 
 .filters { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .filters .search { max-width: 260px; }
