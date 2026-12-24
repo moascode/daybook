@@ -1,10 +1,10 @@
 /**
- * 148 — "Where I left off": one review bookmark per page (Transactions, Shared),
- * saved to the viewer's own settings, with a jump back to it.
+ * 148 — Bookmarks with comments: several per page (Transactions, Shared), saved to
+ * the viewer's own settings, with a list to jump back to any of them.
  */
 
 import { test, expect } from '@playwright/test'
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import { newAppPage, businessToday, businessDatePlus, openTransactionRowMenu, transactionRowFor } from './helpers'
 
 const API = '/api'
@@ -23,6 +23,11 @@ async function mkExpense(r: APIRequestContext, accountId: string, merchant: stri
   return (await res.json()).id
 }
 
+async function jumpTo(page: Page, text: string) {
+  await page.getByTestId('bookmarks-button').click()
+  await page.getByTestId('bookmarks-list').getByRole('button').filter({ hasText: text }).click()
+}
+
 test('Transactions: bookmark survives reload, and the jump reaches a filtered-out, unloaded row', async ({ browser }) => {
   const page = await newAppPage(browser)
   const acc = await mkAccount(page.request, 'Review Bank')
@@ -32,30 +37,33 @@ test('Transactions: bookmark survives reload, and the jump reaches a filtered-ou
 
   await page.goto('/wallet?range=all')
   await expect(page.getByTestId('transaction-row')).toHaveCount(20)
-  await expect(page.getByTestId('jump-to-bookmark')).toHaveCount(0)
+  await expect(page.getByTestId('bookmarks-button')).toHaveCount(0)
   await page.getByTestId('load-more-transactions').click()
   await openTransactionRowMenu(page, 'Old kopitiam')
-  await page.getByRole('menuitem', { name: 'Left off here' }).click()
+  await page.getByRole('menuitem', { name: 'Bookmark', exact: true }).click()
   await expect(page.getByTestId('review-bookmark')).toBeVisible()
 
   await page.goto('/wallet')
   await expect(page.getByTestId('transaction-row')).toHaveCount(20)
   await expect(transactionRowFor(page, 'Old kopitiam')).toHaveCount(0)
-  await page.getByTestId('jump-to-bookmark').click()
+  await jumpTo(page, 'Old kopitiam')
   await expect(transactionRowFor(page, 'Old kopitiam')).toBeInViewport()
   await expect(page.getByTestId('review-bookmark')).toBeInViewport()
 
   // A second click still works after scrolling away.
   await page.evaluate(() => window.scrollTo(0, 0))
   await expect(page.getByTestId('review-bookmark')).not.toBeInViewport()
-  await page.getByTestId('jump-to-bookmark').click()
+  await jumpTo(page, 'Old kopitiam')
   await expect(page.getByTestId('review-bookmark')).toBeInViewport()
 
   // A deleted row is reported, not silently ignored.
   await page.request.delete(`${API}/transactions/${oldId}`)
   await page.goto('/wallet')
-  await page.getByTestId('jump-to-bookmark').click()
+  await jumpTo(page, 'Old kopitiam')
   await expect(page.getByText(/no longer exists/)).toBeVisible()
+  await page.getByTestId('bookmarks-button').click()
+  await page.getByTestId('bookmarks-list').getByRole('button', { name: 'Remove bookmark' }).click()
+  await expect(page.getByTestId('bookmarks-button')).toHaveCount(0)
   await page.context().close()
 })
 
@@ -66,7 +74,7 @@ test('a failed save says so and leaves no marker', async ({ browser }) => {
   await page.route('**/api/settings/review_bookmark_transactions', (route) =>
     route.fulfill({ status: 500, json: { error: 'bookmark exploded' } }))
   await openTransactionRowMenu(page, 'Unsaved cafe')
-  await page.getByRole('menuitem', { name: 'Left off here' }).click()
+  await page.getByRole('menuitem', { name: 'Bookmark', exact: true }).click()
   await expect(page.getByText('bookmark exploded')).toBeVisible()
   await expect(page.getByTestId('review-bookmark')).toHaveCount(0)
   await page.context().close()
@@ -106,6 +114,11 @@ test('Shared and read-only rows: each viewer keeps their own bookmark', async ({
   // On a phone the icons must not squeeze the merchant name away.
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(() => row.getByTestId('split-row-link').evaluate((el) => el.scrollWidth <= el.clientWidth && el.clientWidth > 60)).toBe(true)
+  // The comment box and the list both stay on a phone's screen.
+  await expect(page.getByTestId('review-bookmark').getByRole('button', { name: 'Save' })).toBeInViewport({ ratio: 1 })
+  await page.getByTestId('bookmarks-button').click()
+  await expect(page.getByTestId('bookmarks-list')).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1280, height: 720 })
 
   // Rejecting moves it out of the default "Open" tab; the jump still finds it.
@@ -114,21 +127,78 @@ test('Shared and read-only rows: each viewer keeps their own bookmark', async ({
   await page.getByTestId('claim-reject-confirm').click()
   await expect(row).toHaveCount(0)
   await page.reload()
-  await page.getByTestId('jump-to-bookmark').click()
+  await jumpTo(page, 'Rejected dinner')
   await expect(row).toBeInViewport()
   await expect(page.getByTestId('review-bookmark')).toBeInViewport()
 
   // Transactions has its own bookmark, and a read-only row offers only that.
   await page.goto('/wallet')
   await expect(transactionRowFor(page, 'Open lunch')).toBeVisible()
-  await expect(page.getByTestId('jump-to-bookmark')).toHaveCount(0)
+  await expect(page.getByTestId('bookmarks-button')).toHaveCount(0)
   await openTransactionRowMenu(page, 'Open lunch')
   await expect(page.getByRole('menuitem')).toHaveCount(1)
-  await page.getByRole('menuitem', { name: 'Left off here' }).click()
+  await page.getByRole('menuitem', { name: 'Bookmark', exact: true }).click()
   await expect(page.getByTestId('review-bookmark')).toBeVisible()
 
   const theirs = await (await other.get(`${API}/settings`)).json() as { key: string }[]
   expect(theirs.some((s) => s.key.startsWith('review_bookmark_'))).toBe(false)
   await otherCtx.close()
+  await page.context().close()
+})
+
+test('several bookmarks each keep, edit and remove their own comment', async ({ browser }) => {
+  const page = await newAppPage(browser)
+  const acc = await mkAccount(page.request, 'Comment Bank')
+  const legacyId = await mkExpense(page.request, acc, 'Legacy shop', businessToday())
+  await mkExpense(page.request, acc, 'Second shop', businessToday())
+  // The single-bookmark format carries over, without a comment.
+  await page.request.put(`${API}/settings/review_bookmark_transactions`, { data: { value: `${businessToday()}|${legacyId}` } })
+
+  await page.goto('/wallet')
+  const markers = page.getByTestId('review-bookmark')
+  const input = page.getByRole('textbox', { name: 'Bookmark comment' })
+  await expect(markers).toHaveText(['Bookmark'])
+
+  await openTransactionRowMenu(page, 'Second shop')
+  await page.getByRole('menuitem', { name: 'Bookmark', exact: true }).click()
+  await expect(input).toBeFocused()
+  await input.fill('checked until this')
+  await input.press('Enter')
+  await expect(markers.filter({ hasText: 'checked until this' })).toBeVisible()
+  await expect(markers).toHaveCount(2)
+
+  // An already bookmarked row reopens its comment, and Escape discards the draft.
+  await openTransactionRowMenu(page, 'Second shop')
+  await page.getByRole('menuitem', { name: 'Edit bookmark' }).click()
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('checked until this')
+  await input.fill('discarded')
+  await input.press('Escape')
+  await expect(input).toHaveCount(0)
+
+  // A failed save keeps what was typed.
+  await page.getByRole('button', { name: 'Edit comment: checked until this' }).click()
+  await input.fill('ask about this')
+  await page.route('**/api/settings/review_bookmark_transactions', (route) =>
+    route.fulfill({ status: 500, json: { error: 'comment exploded' } }))
+  await input.press('Enter')
+  await expect(page.getByText('comment exploded')).toBeVisible()
+  await expect(input).toHaveValue('ask about this')
+  await page.unroute('**/api/settings/review_bookmark_transactions')
+  await input.press('Enter')
+  await expect(input).toHaveCount(0)
+
+  await page.reload()
+  await expect(markers).toHaveCount(2)
+  await page.getByTestId('bookmarks-button').click()
+  await expect(page.getByTestId('bookmarks-list')).toContainText('ask about this')
+  await expect(page.getByTestId('bookmarks-list')).toContainText('Second shop')
+  await page.keyboard.press('Escape')
+
+  const second = markers.filter({ hasText: 'ask about this' })
+  await second.getByRole('button', { name: 'Remove bookmark' }).click()
+  await expect(markers).toHaveCount(1)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(second).toBeVisible()
   await page.context().close()
 })

@@ -12,7 +12,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { BulkActionBar } from '@/components/ui/BulkActionBar'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { TransactionList } from '@/modules/wallet/TransactionList'
-import { JumpToBookmarkButton } from '@/modules/wallet/ReviewBookmarkMarker'
+import { BookmarksButton } from '@/modules/wallet/BookmarksButton'
 import { TransactionForm } from '@/modules/wallet/TransactionForm'
 import { ExportModal } from '@/modules/wallet/ExportModal'
 import { BulkSplitDialog } from '@/modules/wallet/BulkSplitDialog'
@@ -29,7 +29,7 @@ import { useWalletStore } from '@/stores/wallet.store'
 import { useAppStore } from '@/stores/app.store'
 import { useToastStore } from '@/stores/toast.store'
 import { useCrudModal } from '@/hooks/useCrudModal'
-import { bookmarkMissingMessage, scrollToReviewBookmark, useReviewBookmark, type ReviewBookmark } from '@/hooks/useReviewBookmark'
+import { bookmarkMissingMessage, scrollToReviewBookmark, useReviewBookmarks, type ReviewBookmark } from '@/hooks/useReviewBookmark'
 import { api } from '@/lib/api'
 import { cn, formatMYR, errorMessage, monthRange, dateRangePreset } from '@/lib/utils'
 import { UNCATEGORISED } from '@/modules/wallet/dashboard/insights'
@@ -311,11 +311,21 @@ export function WalletPage() {
     [transactions, sortDir],
   )
 
-  // Review bookmark. `before` is the list as it stood at the click: a jump that
-  // had to clear the filters waits for a different one before giving up.
-  const { bookmark, saveBookmark } = useReviewBookmark('review_bookmark_transactions')
-  const [jump, setJump] = useState<{ target: ReviewBookmark; before: Transaction[] } | null>(null)
-  const handledJumpRef = useRef<typeof jump>(null)
+  // Bookmarks. `before` is the list as it stood at the click: a jump that had to
+  // clear the filters waits for a different one before giving up. Settled during
+  // render, so the effect below runs once per jump.
+  const bookmarks = useReviewBookmarks('review_bookmark_transactions')
+  const [missingIds, setMissingIds] = useState<string[]>([])
+  const [jump, setJump] = useState<{ target: ReviewBookmark; before?: Transaction[]; found?: boolean } | null>(null)
+  if (jump?.before) {
+    const { target, before } = jump
+    if (transactions.some((t) => t.id === target.id)) {
+      setJump({ target, found: true })
+    } else if (transactions !== before) {
+      setJump({ target, found: false })
+      setMissingIds([...missingIds, target.id])
+    }
+  }
 
   // A row being jumped to (bookmark, or a ?txn= deep link) can sit past the
   // "Load more" cut, so reveal at least that far.
@@ -327,16 +337,9 @@ export function WalletPage() {
   )
 
   useEffect(() => {
-    if (!jump || handledJumpRef.current === jump) return
-    if (transactions.some((t) => t.id === jump.target.id)) {
-      scrollToReviewBookmark()
-    } else if (transactions !== jump.before) {
-      addToast({ message: bookmarkMissingMessage(jump.target) })
-    } else {
-      return // the unfiltered list is still loading
-    }
-    handledJumpRef.current = jump
-  }, [jump, transactions, addToast])
+    if (jump?.found === true) scrollToReviewBookmark(jump.target.id)
+    if (jump?.found === false) addToast({ message: bookmarkMissingMessage(jump.target) })
+  }, [jump, addToast])
 
   useEffect(() => {
     const accountParam = searchParams.get('account')
@@ -848,11 +851,6 @@ export function WalletPage() {
         <span className="page-sub hide-mobile">
           {transactions.length} in range · {dateRangeSubtitle}
         </span>
-        {bookmark && (
-          <div className="ml-auto">
-            <JumpToBookmarkButton onClick={() => jumpToBookmark(bookmark)} />
-          </div>
-        )}
       </div>
 
       {/* R7: the composer replaces the old "Add Transaction" button as the
@@ -1182,6 +1180,7 @@ export function WalletPage() {
               <ArrowUpDown className={cn('h-3.5 w-3.5 transition-transform', sortDir === 'oldest' && 'rotate-180')} />
             </Button>
           </Tooltip>
+          <BookmarksButton controls={bookmarks} isMissing={(id) => missingIds.includes(id)} onJump={jumpToBookmark} />
           </div>
         </div>
       </div>
@@ -1290,8 +1289,7 @@ export function WalletPage() {
               onToggleSelect={handleToggleSelect}
               onToggleDay={handleToggleDay}
               highlightId={searchParams.get('txn') ?? undefined}
-              bookmarkId={bookmark?.id}
-              onBookmark={saveBookmark}
+              bookmarks={bookmarks}
               sortDir={sortDir}
             />
             <div className="divider" />
