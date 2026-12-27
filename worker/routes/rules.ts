@@ -1,7 +1,8 @@
 import { Hono } from 'hono'
 import type { AppEnv } from '../types.ts'
-import { normalizeBind, updateRow, userOwns } from '../lib.ts'
+import { businessDatePlus, normalizeBind, updateRow, userOwns } from '../lib.ts'
 import { canWriteAccount, coGroupUserIds } from '../lib/sharing.ts'
+import { suggestSplitRules, type SplitHistoryRow } from '../lib/split-suggestions.ts'
 
 // Transaction rules — a caller's own ordered list of auto-categorise/
 // auto-tag/auto-split rules (migration 0033_account_last4_rules.sql /
@@ -195,6 +196,45 @@ rules.get('/rules', async (c) => {
     .bind(c.get('userId'))
     .all<RuleRow>()
   return c.json(results)
+})
+
+const SPLIT_LOOKBACK_DAYS = 730
+
+// Split rules the caller could add, read from how they split past expenses
+// (worker/lib/split-suggestions.ts). Read-only: accepting one is an ordinary
+// POST or PATCH /rules. Rejected claims count as not split.
+rules.get('/rules/split-suggestions', async (c) => {
+  const userId = c.get('userId')
+  const db = c.env.DB
+  const [history, existing, partners] = await Promise.all([
+    db
+      .prepare(
+        `SELECT t.merchant,
+                CASE WHEN s.people = 1 THEN s.user_id END AS partner_id,
+                CASE WHEN s.people = 1 THEN CAST(ROUND(s.share * 100.0 / ABS(t.amount)) AS INTEGER) END AS percent,
+                s.people IS NOT NULL AS is_split,
+                COUNT(*) AS n
+           FROM transactions t
+           LEFT JOIN (
+             SELECT ts.transaction_id, COUNT(*) AS people, MIN(ts.user_id) AS user_id, SUM(ts.share_amount) AS share
+               FROM transaction_splits ts
+               JOIN transactions o ON o.id = ts.transaction_id
+              WHERE o.user_id = ? AND ts.user_id != o.user_id AND ts.status != 'rejected'
+              GROUP BY ts.transaction_id
+           ) s ON s.transaction_id = t.id
+          WHERE t.user_id = ? AND t.type = 'expense' AND t.merchant != '' AND t.amount != 0 AND t.date >= ?
+          GROUP BY 1, 2, 3, 4`,
+      )
+      .bind(userId, userId, businessDatePlus(-SPLIT_LOOKBACK_DAYS))
+      .all<SplitHistoryRow>(),
+    db
+      .prepare('SELECT * FROM transaction_rules WHERE user_id = ? ORDER BY position ASC, created_at ASC')
+      .bind(userId)
+      .all<RuleRow>(),
+    coGroupUserIds(db, userId),
+  ])
+  const partnerIds = new Set(partners.filter((id) => id !== userId))
+  return c.json(suggestSplitRules(history.results, existing.results, partnerIds))
 })
 
 rules.post('/rules', async (c) => {

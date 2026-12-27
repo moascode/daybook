@@ -646,6 +646,9 @@ CREATE INDEX IF NOT EXISTS idx_transaction_rules_user ON transaction_rules(user_
   delete the rule the moment the referenced account/category is removed.
   Instead the API treats a dangling reference as "this condition/action no
   longer applies", and the rule itself survives.
+  - `GET /rules/split-suggestions` proposes split rules from the caller's last
+    two years of split expenses (`worker/lib/split-suggestions.ts`). Read-only
+    and derived: nothing is stored until one is accepted as an ordinary rule.
   - A rule needs **at least one condition** (`matchAccountId`,
     `matchCategoryId`, or a non-empty `matchMerchant`) and **at least one
     action** (`setCategoryId`, a non-empty `addTags`, or a
