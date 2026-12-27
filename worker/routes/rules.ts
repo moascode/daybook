@@ -199,6 +199,8 @@ rules.get('/rules', async (c) => {
 })
 
 const SPLIT_LOOKBACK_DAYS = 730
+// Written by SplitRulesCard through PUT /settings/:key, one row per dismissed id.
+const DISMISSED_PREFIX = 'split_suggestion_dismissed:'
 
 // Split rules the caller could add, read from how they split past expenses
 // (worker/lib/split-suggestions.ts). Read-only: accepting one is an ordinary
@@ -206,10 +208,11 @@ const SPLIT_LOOKBACK_DAYS = 730
 rules.get('/rules/split-suggestions', async (c) => {
   const userId = c.get('userId')
   const db = c.env.DB
-  const [history, existing, partners] = await Promise.all([
+  const [history, existing, partners, categories, dismissed] = await Promise.all([
     db
       .prepare(
         `SELECT t.merchant,
+                t.category_id,
                 CASE WHEN s.people = 1 THEN s.user_id END AS partner_id,
                 CASE WHEN s.people = 1 THEN CAST(ROUND(s.share * 100.0 / ABS(t.amount)) AS INTEGER) END AS percent,
                 s.people IS NOT NULL AS is_split,
@@ -223,7 +226,7 @@ rules.get('/rules/split-suggestions', async (c) => {
               GROUP BY ts.transaction_id
            ) s ON s.transaction_id = t.id
           WHERE t.user_id = ? AND t.type = 'expense' AND t.merchant != '' AND t.amount != 0 AND t.date >= ?
-          GROUP BY 1, 2, 3, 4`,
+          GROUP BY 1, 2, 3, 4, 5`,
       )
       .bind(userId, userId, businessDatePlus(-SPLIT_LOOKBACK_DAYS))
       .all<SplitHistoryRow>(),
@@ -232,9 +235,21 @@ rules.get('/rules/split-suggestions', async (c) => {
       .bind(userId)
       .all<RuleRow>(),
     coGroupUserIds(db, userId),
+    db.prepare('SELECT id, name FROM categories WHERE user_id = ?').bind(userId).all<{ id: string; name: string }>(),
+    db
+      .prepare("SELECT key FROM settings WHERE user_id = ? AND key LIKE ? AND value != ''")
+      .bind(userId, `${DISMISSED_PREFIX}%`)
+      .all<{ key: string }>(),
   ])
-  const partnerIds = new Set(partners.filter((id) => id !== userId))
-  return c.json(suggestSplitRules(history.results, existing.results, partnerIds))
+  return c.json(
+    suggestSplitRules({
+      history: history.results,
+      rules: existing.results,
+      partnerIds: new Set(partners.filter((id) => id !== userId)),
+      categoryNames: new Map(categories.results.map((cat) => [cat.id, cat.name])),
+      dismissedIds: new Set(dismissed.results.map((row) => row.key.slice(DISMISSED_PREFIX.length))),
+    }),
+  )
 })
 
 rules.post('/rules', async (c) => {
@@ -261,13 +276,25 @@ rules.post('/rules', async (c) => {
   const mergeErr = conditionsActionsError(merged)
   if (mergeErr) return c.json({ error: mergeErr }, 400)
 
-  const nextPosition = await c.env.DB.prepare(
-    'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM transaction_rules WHERE user_id = ?',
-  )
-    .bind(userId)
-    .first<{ next: number }>()
+  // New rules go last, unless `beforeRuleId` names one of the caller's rules to
+  // go ahead of: only the first matching rule applies.
+  const before = b.beforeRuleId != null ? String(b.beforeRuleId) : null
+  const slot = before
+    ? await c.env.DB.prepare('SELECT position AS next FROM transaction_rules WHERE id = ? AND user_id = ?')
+        .bind(before, userId)
+        .first<{ next: number }>()
+    : await c.env.DB.prepare(
+        'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM transaction_rules WHERE user_id = ?',
+      )
+        .bind(userId)
+        .first<{ next: number }>()
+  if (before && !slot) return c.json({ error: 'beforeRuleId must be one of your rules' }, 400)
+  const position = slot?.next ?? 0
 
-  const row = await c.env.DB.prepare(
+  const makeRoom = c.env.DB.prepare(
+    'UPDATE transaction_rules SET position = position + 1 WHERE user_id = ? AND position >= ?',
+  ).bind(userId, position)
+  const insert = c.env.DB.prepare(
     `INSERT INTO transaction_rules
        (id, user_id, name, position, enabled, match_account_id, match_category_id, match_merchant,
         match_description, match_tags, set_category_id, add_tags, split_user_id, split_percent,
@@ -280,7 +307,7 @@ rules.post('/rules', async (c) => {
     .bind(
       userId,
       (b.name as string).trim(),
-      nextPosition?.next ?? 0,
+      position,
       normalizeBind(b.enabled ?? true),
       merged.matchAccountId,
       merged.matchCategoryId,
@@ -292,9 +319,9 @@ rules.post('/rules', async (c) => {
       merged.splitUserId,
       merged.splitPercent,
     )
-    .first()
+  const [, inserted] = await c.env.DB.batch<RuleRow>([makeRoom, insert])
 
-  return c.json(row, 201)
+  return c.json(inserted.results[0], 201)
 })
 
 rules.patch('/rules/:id', async (c) => {

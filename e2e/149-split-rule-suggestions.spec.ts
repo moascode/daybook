@@ -25,9 +25,9 @@ test('a repeated past split becomes a rule in one click', async ({ browser }) =>
     data: { name: 'SRS Card', type: 'card', currency: 'MYR', color: '#1D9E75', icon: 'wallet', openingBalance: 0 },
   }).then((r) => r.json()) as { id: string }
 
-  async function expense(merchant: string, amount: number, partnerPays?: number) {
+  async function expense(merchant: string, amount: number, partnerPays?: number, categoryId?: string) {
     const txn = await page.request.post(`${API}/transactions`, {
-      data: { accountId: account.id, date: businessToday(), merchant, amount, type: 'expense', tag: '[]' },
+      data: { accountId: account.id, date: businessToday(), merchant, amount, type: 'expense', tag: '[]', categoryId },
     }).then((r) => r.json()) as { id: string }
     if (partnerPays === undefined) return
     const res = await page.request.post(`${API}/transactions/${txn.id}/split`, {
@@ -72,6 +72,40 @@ test('a repeated past split becomes a rule in one click', async ({ browser }) =>
   await expect(card.getByTestId('split-suggestions')).toHaveCount(0)
   const saved = await page.request.get(`${API}/rules`).then((r) => r.json()) as unknown[]
   expect(saved).toHaveLength(2)
+
+  // One-off places in one category: no merchant repeats, but the category does.
+  const dining = await page.request.post(`${API}/categories`, { data: { name: 'SRS Dining', type: 'expense' } })
+    .then((r) => r.json()) as { id: string }
+  for (const place of ['Nasi Kandar', 'Sushi Bar', 'Pizza Place']) await expense(place, 40, 20, dining.id)
+  await page.reload()
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('All SRS Dining')
+  await expect(rows).toContainText(`${otherName} paid 50% on 3 of 3 expenses`)
+
+  // Dismiss, undo, then dismiss for good: it survives a reload.
+  await rows.getByTestId('split-suggestion-dismiss').click()
+  await expect(rows).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(rows).toHaveCount(1)
+  await rows.getByTestId('split-suggestion-dismiss').click()
+  await expect(rows).toHaveCount(0)
+  await page.reload()
+  await expect(ruleRows).toHaveCount(2)
+  await expect(card.getByTestId('split-suggestions')).toHaveCount(0)
+
+  // A merchant split differently from its category's rule is added ahead of it.
+  const catRule = await page.request.post(`${API}/rules`, {
+    data: { name: 'Dining rule', matchCategoryId: dining.id, splitUserId: otherMe.user.id, splitPercent: 50 },
+  }).then((r) => r.json()) as { id: string }
+  for (const amount of [10, 20, 30]) await expense('Ramen House', amount, amount * 0.3, dining.id)
+  await page.reload()
+  await expect(rows).toHaveCount(1)
+  await rows.getByTestId('split-suggestion-add').click()
+  await expect(ruleRows).toHaveCount(4)
+  const ordered = await page.request.get(`${API}/rules`).then((r) => r.json()) as { id: string; name: string }[]
+  expect(ordered.findIndex((r) => r.name === 'Ramen House')).toBe(ordered.findIndex((r) => r.id === catRule.id) - 1)
+  const foreign = await page.request.post(`${API}/rules`, { data: { name: 'x', matchMerchant: 'x', addTags: ['x'], beforeRuleId: 'nope' } })
+  expect(foreign.status()).toBe(400)
 
   await page.route('**/api/rules/split-suggestions', (route) =>
     route.fulfill({ status: 500, json: { error: 'suggestions exploded' } }))

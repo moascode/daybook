@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { useRules } from '@/hooks/useRules'
@@ -10,13 +11,18 @@ import { settingsPathForModule } from '@/modules/settings/sections'
 
 /** One row of GET /rules/split-suggestions (worker/lib/split-suggestions.ts). */
 interface SplitSuggestion {
-  matchMerchant: string
+  id: string
+  label: string
+  matchMerchant: string | null
+  matchCategoryId: string | null
   splitUserId: string
   splitPercent: number
   matchCount: number
   totalCount: number
-  /** An existing rule for this merchant that should gain the split. */
+  /** An existing rule for these expenses that should gain the split. */
   ruleId: string | null
+  /** A category rule the new one has to go ahead of. */
+  beforeRuleId: string | null
 }
 
 /**
@@ -33,7 +39,15 @@ export function SplitRulesCard() {
   const [membersError, setMembersError] = useState(false)
   const [suggestions, setSuggestions] = useState<SplitSuggestion[]>([])
   const [suggestError, setSuggestError] = useState<string | null>(null)
-  const [adding, setAdding] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+
+  const loadSuggestions = useCallback(
+    () =>
+      api.get<SplitSuggestion[]>('/rules/split-suggestions')
+        .then((rows) => { setSuggestions(rows); setSuggestError(null) })
+        .catch((err: unknown) => setSuggestError(errorMessage(err, "Couldn't check your past splits for suggestions."))),
+    [],
+  )
 
   useEffect(() => {
     loadRules()
@@ -43,23 +57,55 @@ export function SplitRulesCard() {
     api.get<Record<string, unknown>[]>('/groups/members')
       .then((rows) => setNames(Object.fromEntries(rows.map(mapMember).map((m) => [m.userId, m.username]))))
       .catch(() => setMembersError(true))
-    api.get<SplitSuggestion[]>('/rules/split-suggestions')
-      .then(setSuggestions)
-      .catch((err: unknown) => setSuggestError(errorMessage(err, "Couldn't check your past splits for suggestions.")))
-  }, [loadRules])
+    void loadSuggestions()
+  }, [loadRules, loadSuggestions])
 
   async function addSuggestion(s: SplitSuggestion) {
-    setAdding(s.matchMerchant)
+    setBusyId(s.id)
     const split = { splitUserId: s.splitUserId, splitPercent: s.splitPercent }
     try {
       if (s.ruleId) await updateRule(s.ruleId, split)
-      else await createRule({ name: s.matchMerchant.slice(0, 80), matchMerchant: s.matchMerchant, ...split })
-      setSuggestions((prev) => prev.filter((p) => p !== s))
+      else {
+        await createRule({
+          name: s.label.slice(0, 80),
+          matchMerchant: s.matchMerchant,
+          matchCategoryId: s.matchCategoryId,
+          beforeRuleId: s.beforeRuleId,
+          ...split,
+        })
+      }
+      // Drop it here first, so a failed reload below cannot offer it twice.
+      setSuggestions((prev) => prev.filter((p) => p.id !== s.id))
       addToast({ message: s.ruleId ? 'Split added to your existing rule.' : 'Split rule added.' })
+      // The new rule can cover, or change the placing of, what is left.
+      await loadSuggestions()
     } catch (err) {
       addToast({ message: errorMessage(err, "Couldn't add that split rule."), duration: 4000 })
     } finally {
-      setAdding(null)
+      setBusyId(null)
+    }
+  }
+
+  async function setDismissed(s: SplitSuggestion, dismissed: boolean) {
+    setBusyId(s.id)
+    try {
+      await api.put(`/settings/${encodeURIComponent(`split_suggestion_dismissed:${s.id}`)}`, { value: dismissed ? '1' : '' })
+      if (dismissed) {
+        setSuggestions((prev) => prev.filter((p) => p.id !== s.id))
+        addToast({
+          message: `${s.label} won't be suggested again.`,
+          duration: 5000,
+          action: { label: 'Undo', onClick: () => void setDismissed(s, false) },
+        })
+      }
+      await loadSuggestions()
+    } catch (err) {
+      addToast({
+        message: errorMessage(err, dismissed ? "Couldn't dismiss that suggestion." : "Couldn't bring that suggestion back."),
+        duration: 4000,
+      })
+    } finally {
+      setBusyId(null)
     }
   }
 
@@ -98,25 +144,37 @@ export function SplitRulesCard() {
         <div className="mt-4" data-testid="split-suggestions">
           <div className="text-xs font-semibold text-fg-muted">Suggested from your past splits</div>
           {suggestions.map((s) => (
-            <div className="kv" key={s.matchMerchant} data-testid="split-suggestion-row">
+            <div className="kv" key={s.id} data-testid="split-suggestion-row">
               <span className="k min-w-0">
-                {s.matchMerchant}
+                {s.matchCategoryId ? `All ${s.label}` : s.label}
                 <span className="block text-xs text-fg-subtle">
                   {names[s.splitUserId] ?? 'partner'} paid {s.splitPercent}% on {s.matchCount} of {s.totalCount} expenses
                 </span>
               </span>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="shrink-0 whitespace-nowrap"
-                loading={adding === s.matchMerchant}
-                disabled={adding !== null}
-                aria-label={`Add split rule for ${s.matchMerchant}`}
-                onClick={() => void addSuggestion(s)}
-                data-testid="split-suggestion-add"
-              >
-                Add rule
-              </Button>
+              <span className="flex shrink-0 items-center gap-1">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="whitespace-nowrap"
+                  loading={busyId === s.id}
+                  disabled={busyId !== null}
+                  aria-label={`Add split rule for ${s.label}`}
+                  onClick={() => void addSuggestion(s)}
+                  data-testid="split-suggestion-add"
+                >
+                  Add rule
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  disabled={busyId !== null}
+                  aria-label={`Dismiss suggestion for ${s.label}`}
+                  onClick={() => void setDismissed(s, true)}
+                  data-testid="split-suggestion-dismiss"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </span>
             </div>
           ))}
         </div>

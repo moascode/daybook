@@ -649,6 +649,9 @@ CREATE INDEX IF NOT EXISTS idx_transaction_rules_user ON transaction_rules(user_
   - `GET /rules/split-suggestions` proposes split rules from the caller's last
     two years of split expenses (`worker/lib/split-suggestions.ts`). Read-only
     and derived: nothing is stored until one is accepted as an ordinary rule.
+    A dismissal is a `settings` row, `split_suggestion_dismissed:<id>`.
+  - `POST /rules` takes an optional `beforeRuleId` to insert ahead of one of the
+    caller's own rules; without it a new rule goes last.
   - A rule needs **at least one condition** (`matchAccountId`,
     `matchCategoryId`, or a non-empty `matchMerchant`) and **at least one
     action** (`setCategoryId`, a non-empty `addTags`, or a
