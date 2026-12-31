@@ -26,6 +26,12 @@ function ruleSentence(rule: TransactionRule, accounts: ReturnType<typeof useWall
   if (rule.matchDescription) conditions.push(`description contains "${rule.matchDescription}"`)
   if (rule.matchTags.length > 0) conditions.push(`tagged ${rule.matchTags.map((t) => `#${t}`).join(' or ')}`)
 
+  const exclusions = [
+    ...categories.filter((c) => rule.excludeCategoryIds.includes(c.id)).map((c) => c.name),
+    ...rule.excludeTags.map((t) => `#${t}`),
+  ]
+  const except = exclusions.length > 0 ? `, but not ${exclusions.join(' or ')}` : ''
+
   const actions: string[] = []
   const setCat = categories.find((c) => c.id === rule.setCategoryId)
   if (setCat) actions.push(setCat.name)
@@ -35,7 +41,7 @@ function ruleSentence(rule: TransactionRule, accounts: ReturnType<typeof useWall
     actions.push(`split ${rule.splitPercent}% with ${partner?.username ?? 'partner'}`)
   }
 
-  return `If ${conditions.join(' · ') || 'anything'} → ${actions.join(', ') || 'nothing'}`
+  return `If ${conditions.join(' · ') || 'anything'}${except} → ${actions.join(', ') || 'nothing'}`
 }
 
 /**

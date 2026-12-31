@@ -619,6 +619,8 @@ CREATE TABLE IF NOT EXISTS transaction_rules (
   match_merchant    TEXT NOT NULL DEFAULT '',
   match_description TEXT NOT NULL DEFAULT '',   -- 0035: case-insensitive "contains"
   match_tags        TEXT NOT NULL DEFAULT '[]', -- 0035: JSON array, matches ANY
+  exclude_category_ids TEXT NOT NULL DEFAULT '[]', -- 0042: JSON array, skips ANY
+  exclude_tags      TEXT NOT NULL DEFAULT '[]', -- 0042: JSON array, skips ANY
   set_category_id   TEXT DEFAULT NULL,
   add_tags          TEXT NOT NULL DEFAULT '[]',
   split_user_id     TEXT DEFAULT NULL,
@@ -653,11 +655,17 @@ CREATE INDEX IF NOT EXISTS idx_transaction_rules_user ON transaction_rules(user_
   - `POST /rules` takes an optional `beforeRuleId` to insert ahead of one of the
     caller's own rules; without it a new rule goes last.
   - A rule needs **at least one condition** (`matchAccountId`,
-    `matchCategoryId`, or a non-empty `matchMerchant`) and **at least one
+    `matchCategoryId`, or a non-empty `matchMerchant`, `matchDescription` or
+    `matchTags`) and **at least one
     action** (`setCategoryId`, a non-empty `addTags`, or a
     `splitUserId`+`splitPercent` pair) — checked against the MERGED row on a
     PATCH, so clearing a rule's only condition/action in an otherwise-valid
     partial update is still rejected.
+  - `excludeCategoryIds` (1–50 of the caller's own categories) and
+    `excludeTags` (same shape as `matchTags`) narrow a rule and never count as
+    its condition; `null` clears them. An uncategorised transaction is not
+    excluded by category. A rule that excludes its own `matchCategoryId`,
+    `setCategoryId` or one of its `matchTags` is a 400.
   - `addTags` is 1–10 strings, each 1–40 characters, stored as a JSON array
     in `add_tags` (same convention as `transactions.tag` — see §6 above).
   - `matchAccountId` must be an account the caller can write to (own or a

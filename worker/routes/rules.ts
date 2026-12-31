@@ -23,6 +23,8 @@ interface RuleRow {
   match_merchant: string
   match_description: string
   match_tags: string
+  exclude_category_ids: string
+  exclude_tags: string
   set_category_id: string | null
   add_tags: string
   split_user_id: string | null
@@ -39,6 +41,8 @@ const RULE_COLS: Record<string, string> = {
   matchMerchant: 'match_merchant',
   matchDescription: 'match_description',
   matchTags: 'match_tags',
+  excludeCategoryIds: 'exclude_category_ids',
+  excludeTags: 'exclude_tags',
   setCategoryId: 'set_category_id',
   addTags: 'add_tags',
   splitUserId: 'split_user_id',
@@ -63,7 +67,14 @@ function cleanRuleTags(values: unknown): string[] | null {
   return out
 }
 
-/** Parses the stored `add_tags` JSON column back into a string array. */
+/** excludeCategoryIds: 1-50 distinct ids. null = invalid shape. */
+function cleanCategoryIds(values: unknown): string[] | null {
+  if (!Array.isArray(values) || values.length === 0 || values.length > 50) return null
+  const ids = values.filter((v): v is string => typeof v === 'string' && v !== '')
+  return ids.length === values.length ? [...new Set(ids)] : null
+}
+
+/** Parses a stored JSON-array column (`match_tags`, `add_tags`, …) back into a string array. */
 function parseRuleTags(raw: string): string[] {
   try {
     const parsed = JSON.parse(raw) as unknown
@@ -102,6 +113,16 @@ function ruleFieldsError(b: Record<string, unknown>, partial: boolean): string |
       return 'matchTags must be an array of 1-10 strings, each 1-40 characters'
     }
   }
+  if (has('excludeTags') && b.excludeTags !== null) {
+    if (cleanRuleTags(b.excludeTags) === null) {
+      return 'excludeTags must be an array of 1-10 strings, each 1-40 characters'
+    }
+  }
+  if (has('excludeCategoryIds') && b.excludeCategoryIds !== null) {
+    if (cleanCategoryIds(b.excludeCategoryIds) === null) {
+      return 'excludeCategoryIds must be an array of 1-50 category ids'
+    }
+  }
   if (has('addTags') && b.addTags !== null) {
     if (cleanRuleTags(b.addTags) === null) {
       return 'addTags must be an array of 1-10 strings, each 1-40 characters'
@@ -126,6 +147,8 @@ interface MergedRule {
   matchMerchant: string
   matchDescription: string
   matchTags: string[]
+  excludeCategoryIds: string[]
+  excludeTags: string[]
   setCategoryId: string | null
   addTags: string[]
   splitUserId: string | null
@@ -140,7 +163,20 @@ function conditionsActionsError(m: MergedRule): string | null {
     m.matchDescription.trim().length > 0 ||
     m.matchTags.length > 0
   if (!hasCondition) {
-    return 'a rule needs at least one condition: account, category, merchant, description, or tags'
+    return m.excludeCategoryIds.length > 0 || m.excludeTags.length > 0
+      ? 'a rule needs something to match before it can leave things out: add an account, category, merchant, description, or tags'
+      : 'a rule needs at least one condition: account, category, merchant, description, or tags'
+  }
+  // Contradictions that would save fine and then never fire.
+  if (m.matchCategoryId && m.excludeCategoryIds.includes(m.matchCategoryId)) {
+    return 'this rule both matches and excludes the same category, so it would never apply'
+  }
+  const excludedTags = new Set(m.excludeTags.map((t) => t.toLowerCase()))
+  const bothTag = m.matchTags.find((t) => excludedTags.has(t.toLowerCase()))
+  if (bothTag) return `this rule both matches and excludes the tag "${bothTag}"`
+  // Applying the rule would make it stop matching, and the import review then unticks it.
+  if (m.setCategoryId && m.excludeCategoryIds.includes(m.setCategoryId)) {
+    return 'this rule sets a category it also excludes'
   }
   const hasSplit = m.splitUserId != null && m.splitPercent != null
   const hasAction = !!m.setCategoryId || m.addTags.length > 0 || hasSplit
@@ -173,6 +209,13 @@ async function ruleReferencesError(
   if (has('matchCategoryId') && b.matchCategoryId != null) {
     if (!(await userOwns(db, 'categories', b.matchCategoryId, userId))) {
       return 'matchCategoryId must be a category you can see'
+    }
+  }
+  if (has('excludeCategoryIds') && b.excludeCategoryIds != null) {
+    const { results } = await db.prepare('SELECT id FROM categories WHERE user_id = ?').bind(userId).all<{ id: string }>()
+    const own = new Set(results.map((r) => r.id))
+    if (cleanCategoryIds(b.excludeCategoryIds)?.some((id) => !own.has(id))) {
+      return 'excludeCategoryIds must be categories you can see'
     }
   }
   if (has('setCategoryId') && b.setCategoryId != null) {
@@ -268,6 +311,8 @@ rules.post('/rules', async (c) => {
     matchMerchant: typeof b.matchMerchant === 'string' ? b.matchMerchant.trim() : '',
     matchDescription: typeof b.matchDescription === 'string' ? b.matchDescription.trim() : '',
     matchTags: b.matchTags != null ? (cleanRuleTags(b.matchTags) ?? []) : [],
+    excludeCategoryIds: b.excludeCategoryIds != null ? (cleanCategoryIds(b.excludeCategoryIds) ?? []) : [],
+    excludeTags: b.excludeTags != null ? (cleanRuleTags(b.excludeTags) ?? []) : [],
     setCategoryId: b.setCategoryId != null ? String(b.setCategoryId) : null,
     addTags,
     splitUserId: b.splitUserId != null ? String(b.splitUserId) : null,
@@ -297,13 +342,14 @@ rules.post('/rules', async (c) => {
   const insert = c.env.DB.prepare(
     `INSERT INTO transaction_rules
        (id, user_id, name, position, enabled, match_account_id, match_category_id, match_merchant,
-        match_description, match_tags, set_category_id, add_tags, split_user_id, split_percent,
+        match_description, match_tags, exclude_category_ids, exclude_tags,
+        set_category_id, add_tags, split_user_id, split_percent,
         created_at, updated_at)
-     VALUES (lower(hex(randomblob(16))), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+     VALUES (lower(hex(randomblob(16))), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
      RETURNING *`,
   )
     // userId, name, position, enabled, matchAccountId, matchCategoryId, matchMerchant,
-    // matchDescription, matchTags, setCategoryId, addTags, splitUserId, splitPercent
+    // matchDescription, matchTags, excludeCategoryIds, excludeTags, setCategoryId, addTags, splitUserId, splitPercent
     .bind(
       userId,
       (b.name as string).trim(),
@@ -314,6 +360,8 @@ rules.post('/rules', async (c) => {
       merged.matchMerchant,
       merged.matchDescription,
       JSON.stringify(merged.matchTags),
+      JSON.stringify(merged.excludeCategoryIds),
+      JSON.stringify(merged.excludeTags),
       merged.setCategoryId,
       JSON.stringify(merged.addTags),
       merged.splitUserId,
@@ -356,6 +404,12 @@ rules.patch('/rules/:id', async (c) => {
     matchTags: has('matchTags')
       ? b.matchTags != null ? cleanRuleTags(b.matchTags) ?? [] : []
       : parseRuleTags(existing.match_tags),
+    excludeCategoryIds: has('excludeCategoryIds')
+      ? b.excludeCategoryIds != null ? cleanCategoryIds(b.excludeCategoryIds) ?? [] : []
+      : parseRuleTags(existing.exclude_category_ids),
+    excludeTags: has('excludeTags')
+      ? b.excludeTags != null ? cleanRuleTags(b.excludeTags) ?? [] : []
+      : parseRuleTags(existing.exclude_tags),
     setCategoryId: has('setCategoryId')
       ? b.setCategoryId != null ? String(b.setCategoryId) : null
       : existing.set_category_id,
@@ -389,6 +443,8 @@ rules.patch('/rules/:id', async (c) => {
   if (has('matchMerchant')) b.matchMerchant = merged.matchMerchant
   if (has('matchDescription')) b.matchDescription = merged.matchDescription
   if (has('matchTags')) b.matchTags = JSON.stringify(merged.matchTags)
+  if (has('excludeCategoryIds')) b.excludeCategoryIds = JSON.stringify(merged.excludeCategoryIds)
+  if (has('excludeTags')) b.excludeTags = JSON.stringify(merged.excludeTags)
   if (has('setCategoryId')) b.setCategoryId = merged.setCategoryId
   if (has('addTags')) b.addTags = JSON.stringify(merged.addTags)
   if (has('splitUserId')) b.splitUserId = merged.splitUserId

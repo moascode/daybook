@@ -17,6 +17,8 @@ function rule(overrides: Partial<TransactionRule>): TransactionRule {
     matchMerchant: '',
     matchDescription: '',
     matchTags: [],
+    excludeCategoryIds: [],
+    excludeTags: [],
     setCategoryId: null,
     addTags: [],
     splitUserId: null,
@@ -89,6 +91,22 @@ test('matchRule: category AND tag must both match', () => {
   assert.equal(matchRule([r], ctx({ categoryId: 'food', tags: ['tumpa'] })), null)
 })
 
+test('matchRule: a tag rule skips excluded categories but not uncategorised rows', () => {
+  const r = rule({ matchTags: ['trip'], excludeCategoryIds: ['groceries', 'fuel'] })
+  const at = (categoryId: string | null) => matchRule([r], { accountId: null, categoryId, merchant: '', description: '', tags: ['trip'] })
+  assert.equal(at('fuel'), null)
+  assert.equal(at('hotel')?.id, 'r1')
+  assert.equal(at(null)?.id, 'r1')
+})
+
+test('matchRule: a category rule skips excluded tags, and the next rule gets its turn', () => {
+  const food = rule({ matchCategoryId: 'food', excludeTags: ['Work'] })
+  const next = rule({ id: 'r2', position: 1, matchCategoryId: 'food' })
+  const at = (tags: string[]) => matchRule([food, next], { accountId: null, categoryId: 'food', merchant: '', description: '', tags })?.id
+  assert.equal(at(['work', 'lunch']), 'r2')
+  assert.equal(at(['lunch']), 'r1')
+})
+
 test('ruleSplitRequest: 100% is split mode none, otherwise custom shares', () => {
   assert.deepEqual(ruleSplitRequest(50, 'u2', 100, 'n'), { recipientId: 'u2', splitMode: 'none', note: 'n' })
   assert.deepEqual(ruleSplitRequest(100, 'u2', 40, 'n'), { recipientId: 'u2', splitMode: 'custom', shareAmounts: [60, 40], note: 'n' })
@@ -117,6 +135,8 @@ test('mapRule: parses a raw snake_case row', () => {
     match_merchant: 'tesco',
     match_description: '3523',
     match_tags: '["freya"]',
+    exclude_category_ids: '["cat-9"]',
+    exclude_tags: '["work"]',
     set_category_id: 'cat-1',
     add_tags: '["household","groceries"]',
     split_user_id: 'u2',
@@ -129,4 +149,6 @@ test('mapRule: parses a raw snake_case row', () => {
   assert.equal(r.splitPercent, 30)
   assert.equal(r.matchDescription, '3523')
   assert.deepEqual(r.matchTags, ['freya'])
+  assert.deepEqual(r.excludeCategoryIds, ['cat-9'])
+  assert.deepEqual(r.excludeTags, ['work'])
 })

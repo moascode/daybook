@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
+import { MultiSelect } from '@/components/ui/MultiSelect'
 import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
 import { TagInput } from '@/components/ui/TagInput'
@@ -27,6 +28,8 @@ interface FormState {
   matchMerchant: string
   matchDescription: string
   matchTags: string[]
+  excludeCategoryIds: string[]
+  excludeTags: string[]
   setCategoryId: string
   addTags: string[]
   splitUserId: string
@@ -41,6 +44,8 @@ function initialState(rule?: TransactionRule | null): FormState {
     matchMerchant: rule?.matchMerchant ?? '',
     matchDescription: rule?.matchDescription ?? '',
     matchTags: rule?.matchTags ?? [],
+    excludeCategoryIds: rule?.excludeCategoryIds ?? [],
+    excludeTags: rule?.excludeTags ?? [],
     setCategoryId: rule?.setCategoryId ?? '',
     addTags: rule?.addTags ?? [],
     splitUserId: rule?.splitUserId ?? '',
@@ -76,6 +81,10 @@ export function RuleDialog({ open, onOpenChange, rule, accounts, categories, gro
     form.matchMerchant.trim().length > 0 ||
     form.matchDescription.trim().length > 0 ||
     form.matchTags.length > 0
+  // A deleted category has no row left to untick, and the server would reject its id.
+  const excludedCategoryIds = categories.length > 0
+    ? form.excludeCategoryIds.filter((id) => categories.some((c) => c.id === id))
+    : form.excludeCategoryIds
   const hasAction = !!form.setCategoryId || form.addTags.length > 0 || splitOn
 
   function autoName(): string {
@@ -93,7 +102,11 @@ export function RuleDialog({ open, onOpenChange, rule, accounts, categories, gro
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!hasCondition) {
-      setError('Add at least one condition: account, category, merchant, description, or tags.')
+      setError(
+        excludedCategoryIds.length > 0 || form.excludeTags.length > 0
+          ? 'Add something to match first: account, category, merchant, description, or tags. "But not" only narrows that down.'
+          : 'Add at least one condition: account, category, merchant, description, or tags.',
+      )
       return
     }
     if (!hasAction) {
@@ -119,6 +132,9 @@ export function RuleDialog({ open, onOpenChange, rule, accounts, categories, gro
         matchMerchant: form.matchMerchant.trim(),
         matchDescription: form.matchDescription.trim(),
         matchTags: form.matchTags.length > 0 ? form.matchTags : null,
+        // A rule for one category already leaves out every other one.
+        excludeCategoryIds: !form.matchCategoryId && excludedCategoryIds.length > 0 ? excludedCategoryIds : null,
+        excludeTags: form.excludeTags.length > 0 ? form.excludeTags : null,
         setCategoryId: form.setCategoryId || null,
         addTags: form.addTags.length > 0 ? form.addTags : null,
         splitUserId: splitOn ? form.splitUserId : null,
@@ -188,6 +204,24 @@ export function RuleDialog({ open, onOpenChange, rule, accounts, categories, gro
               onChange={(tags) => setForm((f) => ({ ...f, matchTags: tags }))}
               placeholder="Type a tag and press enter"
               testId="rule-match-tags"
+            />
+            {!form.matchCategoryId && (
+              <MultiSelect
+                label="But not these categories"
+                options={categories.map((c) => ({ value: c.id, label: c.name }))}
+                selected={excludedCategoryIds}
+                onChange={(ids) => setForm((f) => ({ ...f, excludeCategoryIds: ids }))}
+                allLabel="None excluded"
+                testId="rule-exclude-categories"
+              />
+            )}
+            <TagInput
+              id="rule-exclude-tags"
+              label="But not these tags"
+              value={form.excludeTags}
+              onChange={(tags) => setForm((f) => ({ ...f, excludeTags: tags }))}
+              placeholder="Type a tag and press enter"
+              testId="rule-exclude-tags"
             />
           </div>
         </div>
