@@ -8,6 +8,7 @@ import { incomeAmount, spendAmount } from '@/hooks/useWallet'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ReviewBookmarkMarker } from '@/modules/wallet/ReviewBookmarkMarker'
+import type { ReviewBookmarks } from '@/hooks/useReviewBookmark'
 import type { Transaction, Account, Category, DailyGroup } from '@/types/wallet.types'
 
 interface TransactionListProps {
@@ -25,11 +26,9 @@ interface TransactionListProps {
   onToggleDay?: (ids: string[]) => void
   /** Row to ring and scroll to — set by /wallet?txn=<id> deep links. */
   highlightId?: string
-  /** Row the viewer last reviewed — a "You left off here" line follows it. */
-  bookmarkId?: string
-  /** Offered on every row, read-only ones included: it changes nothing on the
-   *  transaction itself. */
-  onBookmark?: (transaction: Transaction) => void
+  /** Commented bookmarks, drawn as a line under their row. Offered on every row,
+   *  read-only ones included: they change nothing on the transaction itself. */
+  bookmarks?: ReviewBookmarks
   /** Forces every row read-only regardless of account permissions — for a
    *  summary surface (e.g. the dashboard's "Recent activity") that should
    *  never offer edit/delete/split. */
@@ -91,7 +90,7 @@ function TransactionRow({
   onEdit,
   onSplit,
   onDelete,
-  onBookmark,
+  bookmarks,
   isSelected,
   onToggleSelect,
   highlighted,
@@ -103,13 +102,14 @@ function TransactionRow({
   onEdit?: (t: Transaction) => void
   onSplit?: (t: Transaction) => void
   onDelete?: (t: Transaction) => void
-  onBookmark?: (t: Transaction) => void
+  bookmarks?: ReviewBookmarks
   isSelected?: boolean
   onToggleSelect?: (id: string) => void
   highlighted?: boolean
   forcedReadOnly?: boolean
 }) {
   const rowRef = useRef<HTMLDivElement>(null)
+  const bookmarkPickedRef = useRef(false)
 
   // Bring a deep-linked row into view. Arriving from the Shared page the target
   // can be far down a list widened to all time, so landing at the top of it
@@ -262,12 +262,12 @@ function TransactionRow({
         )}
       </span>
 
-      {/* Row actions — a read-only shared row offers only the review bookmark.
+      {/* Row actions — a read-only shared row offers only the bookmark.
           A single "More" trigger (mockup parity: proposal-v2/transactions.html
           uses one ⋯ icon-btn per row, not a row of separate icons) opening a
           dropdown with Split/Edit/Delete — same actions as before, one entry
           point instead of three always-visible buttons. */}
-      {(!readOnly || onBookmark) && (
+      {(!readOnly || bookmarks) && (
         <div
           className="trow-actions flex-shrink-0 items-center gap-0.5 text-fg-faint transition-colors group-hover:text-fg-muted"
           onClick={(e) => e.stopPropagation()}
@@ -290,14 +290,28 @@ function TransactionRow({
                 className="z-50 min-w-[180px] overflow-hidden rounded-xl border border-line bg-surface-raised p-1 shadow-xl shadow-line/60 animate-in fade-in-0 zoom-in-95"
                 sideOffset={4}
                 align="end"
+                onCloseAutoFocus={(e) => {
+                  // Opened only now: the menu holds focus until it has closed,
+                  // so a comment box opened any earlier would lose it.
+                  if (!bookmarkPickedRef.current) return
+                  bookmarkPickedRef.current = false
+                  e.preventDefault()
+                  void bookmarks?.openBookmark({
+                    id: transaction.id,
+                    date: transaction.date,
+                    title: transaction.merchant || transaction.description || 'Untitled',
+                  })
+                }}
               >
-                {onBookmark && (
+                {bookmarks && (
                   <DropdownMenu.Item
                     className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-fg-muted outline-none hover:bg-surface-sunken focus:bg-surface-sunken"
-                    onSelect={() => onBookmark(transaction)}
+                    onSelect={() => {
+                      bookmarkPickedRef.current = true
+                    }}
                   >
                     <Bookmark className="h-3.5 w-3.5 text-fg-faint" />
-                    Left off here
+                    {bookmarks.bookmarks.some((b) => b.id === transaction.id) ? 'Edit bookmark' : 'Bookmark'}
                   </DropdownMenu.Item>
                 )}
                 {/* U-6: hide split on transfers. U-07: hide it entirely when
@@ -349,8 +363,7 @@ export function TransactionList({
   onToggleSelect,
   onToggleDay,
   highlightId,
-  bookmarkId,
-  onBookmark,
+  bookmarks,
   readOnly,
   showDayTotals = true,
   sortDir = 'newest',
@@ -423,13 +436,13 @@ export function TransactionList({
                   onEdit={onEdit}
                   onSplit={onSplit}
                   onDelete={onDelete}
-                  onBookmark={onBookmark}
+                  bookmarks={bookmarks}
                   isSelected={selectedIds?.has(t.id)}
                   onToggleSelect={onToggleSelect}
                   highlighted={highlightId === t.id}
                   forcedReadOnly={readOnly}
                 />
-                {bookmarkId === t.id && <ReviewBookmarkMarker />}
+                {bookmarks && <ReviewBookmarkMarker rowId={t.id} controls={bookmarks} />}
               </Fragment>
             ))}
           </Fragment>

@@ -111,8 +111,9 @@ CREATE TABLE IF NOT EXISTS settings (
 -- 'hide_completed'      → '0' | '1'
 -- 'default_account_id'  → UUID of preferred account
 -- 'review_bookmark_transactions' | 'review_bookmark_shared'
---                       → 'YYYY-MM-DD|<id>' of the last row reviewed on that page
---                          (transaction id | split id)
+--                       → JSON [{ id, date, title, comment }], one per bookmarked row
+--                          (id is a transaction id | split id). A legacy value is a
+--                          single 'YYYY-MM-DD|<id>'; it is rewritten on the next save
 ```
 
 ### Default category seed data
