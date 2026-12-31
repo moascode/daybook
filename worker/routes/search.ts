@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { AppEnv } from '../types.ts'
+import { amountMatch, parseAmountQuery } from '../lib/amount-search.ts'
 import { visibleAccountIds } from '../lib/sharing.ts'
 
 // Global search (R17 §1). Mounted on protectedApi — every result is scoped to
@@ -47,16 +48,20 @@ search.get('/search', async (c) => {
   const statements = []
   if (wants('transactions') && visible.length > 0) {
     const placeholders = visible.map(() => '?').join(', ')
+    const amount = parseAmountQuery(q)
+    const byAmount = amount === null ? { sql: '0', binds: [] } : amountMatch('t', userId, amount)
     statements.push({
       group: 'transactions' as const,
       stmt: c.env.DB.prepare(
-        `SELECT t.id AS id, t.merchant AS a, t.description AS b, t.date AS c, t.amount AS d
+        `SELECT t.id AS id, t.merchant AS a, t.description AS b, t.date AS c, t.amount AS d,
+                ${byAmount.sql} AS amount_hit
            FROM transactions t
           WHERE t.account_id IN (${placeholders})
-            AND (t.merchant LIKE ? ESCAPE '\\' OR t.description LIKE ? ESCAPE '\\')
-          ORDER BY t.date DESC
+            AND (t.merchant LIKE ? ESCAPE '\\' OR t.description LIKE ? ESCAPE '\\' OR amount_hit)
+          -- Exact amounts first, or card digits and references in bank text crowd them out of the limit.
+          ORDER BY amount_hit DESC, t.date DESC
           LIMIT ${LIMIT_PER_GROUP}`,
-      ).bind(...visible, term, term),
+      ).bind(...byAmount.binds, ...visible, term, term),
     })
   }
   if (wants('tasks')) {

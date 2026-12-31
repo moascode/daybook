@@ -118,4 +118,56 @@ test.describe('global search', () => {
     const res = await (await page.request.get(`${API}/search?q=${encodeURIComponent('C%o')}`)).json()
     expect(res.hits.map((h: { title: string }) => h.title)).toEqual(['C%offee'])
   })
+
+  test('finds an exact amount, ahead of text that merely contains the digits', async ({ browser }) => {
+    const page = await newAppPage(browser)
+    const accountId = await seed(page)
+    const add = (merchant: string, amount: number, date: string, description = '') =>
+      page.request.post(`${API}/transactions`, { data: { accountId, date, merchant, description, amount, type: 'expense' } })
+    await add('Old Fifty', 50, '2025-01-15')
+    await add('Not Fifty', 150, businessToday())
+    for (let i = 0; i < 6; i++) await add(`Card Text ${i}`, 7, businessToday(), 'ref 5012')
+    await page.reload()
+
+    await page.getByTestId('global-search-input').fill('RM50.00')
+    await expect(page.getByTestId('search-hit')).toHaveCount(1)
+    await expect(page.getByTestId('search-hit')).toContainText('Old Fifty')
+
+    // Six newer rows contain "50"; the limit is six, so order decides whether the amount shows at all.
+    await page.getByTestId('global-search-input').fill('50')
+    await expect(page.getByTestId('search-hit')).toHaveCount(6)
+    await expect(page.getByTestId('search-hit').first()).toContainText('Old Fifty')
+    await expect(page.getByTestId('search-results')).not.toContainText('Not Fifty')
+  })
+
+  test('finds a split expense by the full amount or your own share, and hides it from outsiders', async ({ browser }) => {
+    const page = await newAppPage(browser)
+    const accountId = await seed(page)
+    const other = await newAppPage(browser)
+    const { user } = await (await other.request.get(`${API}/auth/me`)).json()
+    const group = await (await page.request.post(`${API}/groups`, { data: { name: 'Amount group' } })).json()
+    await page.request.post(`${API}/groups/${group.id}/invites`, { data: { username: user.username } })
+    const [invite] = await (await other.request.get(`${API}/invites`)).json()
+    await other.request.post(`${API}/invites/${invite.id}/accept`)
+    const txn = await (await page.request.post(`${API}/transactions`, {
+      data: { accountId, date: businessToday(), merchant: 'Split Dinner', amount: 80, type: 'expense' },
+    })).json()
+    const split = await page.request.post(`${API}/transactions/${txn.id}/split`, {
+      data: { recipientId: user.id, splitMode: 'custom', shareAmounts: [55, 25] },
+    })
+    expect(split.ok()).toBe(true)
+
+    const titles = async (path: string) => {
+      const res = await (await page.request.get(`${API}${path}`)).json()
+      return (res.hits ?? res).map((r: { title?: string; merchant?: string }) => r.title ?? r.merchant)
+    }
+    for (const q of ['80', '55']) {
+      expect(await titles(`/search?q=${q}`)).toEqual(['Split Dinner'])
+      expect(await titles(`/transactions?q=${q}`)).toEqual(['Split Dinner'])
+    }
+
+    const outsider = await newAppPage(browser)
+    expect((await (await outsider.request.get(`${API}/search?q=80`)).json()).hits).toEqual([])
+    expect(await (await outsider.request.get(`${API}/transactions?q=80`)).json()).toEqual([])
+  })
 })

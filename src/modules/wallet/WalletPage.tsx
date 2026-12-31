@@ -1036,7 +1036,7 @@ export function WalletPage() {
                 type="search"
                 aria-label="Search transactions"
                 data-testid="transaction-search"
-                placeholder="Search by merchant, description, tags…"
+                placeholder="Search merchant, tags, amount…"
                 value={searchDraft}
                 onChange={(e) => setSearchDraft(e.target.value)}
                 onBlur={() => { if (!searchDraft) setSearchExpanded(false) }}
