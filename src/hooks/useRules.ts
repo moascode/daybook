@@ -11,6 +11,8 @@ export interface RuleInput {
   matchMerchant?: string | null
   matchDescription?: string | null
   matchTags?: string[] | null
+  excludeCategoryIds?: string[] | null
+  excludeTags?: string[] | null
   setCategoryId?: string | null
   addTags?: string[] | null
   splitUserId?: string | null

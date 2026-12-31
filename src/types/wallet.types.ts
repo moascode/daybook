@@ -146,6 +146,10 @@ export interface TransactionRule {
   matchDescription: string
   /** Matches when the transaction carries ANY of these tags. [] = no condition. */
   matchTags: string[]
+  /** Skips a transaction in ANY of these categories. [] = excludes nothing. */
+  excludeCategoryIds: string[]
+  /** Skips a transaction carrying ANY of these tags. [] = excludes nothing. */
+  excludeTags: string[]
   setCategoryId: string | null
   addTags: string[]
   splitUserId: string | null

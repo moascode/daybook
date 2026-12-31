@@ -2,7 +2,7 @@ import type { Category, Transaction, TransactionRule, TransactionType } from '..
 
 type RuleRow = Record<string, unknown>
 
-/** Parses the stored `add_tags` JSON column back into a string array. */
+/** Parses a stored JSON-array column (`match_tags`, `add_tags`, …) back into a string array. */
 function parseRuleTags(raw: unknown): string[] {
   if (typeof raw !== 'string' || !raw) return []
   try {
@@ -25,6 +25,8 @@ export function mapRule(r: RuleRow): TransactionRule {
     matchMerchant: String(r.match_merchant ?? ''),
     matchDescription: String(r.match_description ?? ''),
     matchTags: parseRuleTags(r.match_tags),
+    excludeCategoryIds: parseRuleTags(r.exclude_category_ids),
+    excludeTags: parseRuleTags(r.exclude_tags),
     setCategoryId: r.set_category_id ? String(r.set_category_id) : null,
     addTags: parseRuleTags(r.add_tags),
     splitUserId: r.split_user_id ? String(r.split_user_id) : null,
@@ -46,16 +48,17 @@ export interface MatchContext {
 const contains = (haystack: string, needle: string) =>
   !needle.trim() || haystack.toLowerCase().includes(needle.trim().toLowerCase())
 
-/** True when every *set* condition on `rule` matches `ctx` (AND across conditions; tags match ANY). */
+/** True when every *set* condition on `rule` matches `ctx` (AND across conditions; tags match ANY) and nothing it excludes is present. */
 function ruleMatches(rule: TransactionRule, ctx: MatchContext): boolean {
   if (rule.matchAccountId && rule.matchAccountId !== ctx.accountId) return false
   if (rule.matchCategoryId && rule.matchCategoryId !== ctx.categoryId) return false
   if (!contains(ctx.merchant, rule.matchMerchant)) return false
   if (!contains(ctx.description, rule.matchDescription)) return false
-  if (rule.matchTags.length > 0) {
-    const have = new Set(ctx.tags.map((t) => t.toLowerCase()))
-    if (!rule.matchTags.some((t) => have.has(t.toLowerCase()))) return false
-  }
+  const have = new Set(ctx.tags.map((t) => t.toLowerCase()))
+  const hasAny = (tags: string[]) => tags.some((t) => have.has(t.toLowerCase()))
+  if (rule.matchTags.length > 0 && !hasAny(rule.matchTags)) return false
+  if (hasAny(rule.excludeTags)) return false
+  if (ctx.categoryId && rule.excludeCategoryIds.includes(ctx.categoryId)) return false
   return true
 }
 
