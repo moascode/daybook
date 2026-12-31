@@ -15,6 +15,8 @@ export interface RuleInput {
   addTags?: string[] | null
   splitUserId?: string | null
   splitPercent?: number | null
+  /** Create only: put the new rule ahead of this one instead of last. */
+  beforeRuleId?: string | null
 }
 
 /**
