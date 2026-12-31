@@ -1,7 +1,7 @@
 /**
  * Wallet: free-text transaction search (Phase 5c B1).
  * The debounced search input writes filters.q, which the server matches
- * against merchant and description with LIKE. Typing a substring narrows
+ * against merchant and description with LIKE, or an exact amount. Typing a substring narrows
  * the list, clearing restores it, and search combines with other filters.
  */
 
@@ -110,6 +110,23 @@ test('search combines with the type filter', async () => {
   // Reset for later tests
   await clearFilterOption(page, 'filter-type')
   await page.getByTestId('transaction-search').fill('')
+})
+
+test('search finds an exact amount, however it is typed', async () => {
+  for (const query of ['12.5', 'RM12.50']) {
+    await search(query)
+    await expect(transactionRowFor(page, 'Starbucks Coffee')).toBeVisible()
+    await expect(transactionRowFor(page, 'Grab Ride')).not.toBeVisible()
+  }
+  await search('3,000')
+  await expect(transactionRowFor(page, 'Starlight Studio')).toBeVisible()
+  // Exact, not "contains": 300 is not 3000, and 12 is not 12.50.
+  await search('300')
+  await expect(page.getByText('No transactions match your current filters.')).toBeVisible()
+  await search('12')
+  await expect(page.getByText('No transactions match your current filters.')).toBeVisible()
+  await page.getByTestId('transaction-search').fill('')
+  await expect(transactionRowFor(page, 'Grab Ride')).toBeVisible()
 })
 
 test('search with no matches shows the empty-filter message', async () => {

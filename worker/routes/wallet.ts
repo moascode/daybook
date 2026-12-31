@@ -19,6 +19,7 @@ import {
   visibleAccountIds,
   writableAccountIds,
 } from '../lib/sharing.ts'
+import { amountMatch, parseAmountQuery } from '../lib/amount-search.ts'
 import { canonicalMerchant, canonicalizeMerchantForDisplay, correctionKey, buildDuplicateKey } from '../lib/merchant.ts'
 import { builtinCategory } from '../lib/merchant-map.ts'
 import { overRateLimit } from '../lib/rate-limit.ts'
@@ -700,11 +701,12 @@ function multiFrom(c: { req: { queries: (k: string) => string[] | undefined } },
  */
 function applyFilters(
   c: { req: { query: (k: string) => string | undefined; queries: (k: string) => string[] | undefined } },
+  userId: string,
   alias: string,
   conditions: string[],
   binds: unknown[],
 ): void {
-  const col = (name: string) => (alias ? `${alias}.${name}` : name)
+  const col = (name: string) => `${alias}.${name}`
 
   const dateFrom = str(c.req.query('dateFrom'))
   if (dateFrom) { conditions.push(`${col('date')} >= ?`); binds.push(dateFrom) }
@@ -749,15 +751,17 @@ function applyFilters(
     binds.push(...accountIds, ...accountIds)
   }
 
-  // B1: free-text search on merchant/description/tags.
+  // B1: free-text search on merchant/description/tags, or an exact amount.
   const q = str(c.req.query('q'))
   if (q) {
     const tagCol = col('tag')
     const safeTag = `CASE WHEN json_valid(${tagCol}) AND json_type(${tagCol})='array' THEN ${tagCol} ELSE '[]' END`
+    const amount = parseAmountQuery(q)
+    const byAmount = amount === null ? null : amountMatch(alias, userId, amount)
     conditions.push(
-      `(${col('merchant')} LIKE ? OR ${col('description')} LIKE ? OR EXISTS (SELECT 1 FROM json_each(${safeTag}) WHERE value LIKE ?))`,
+      `(${col('merchant')} LIKE ? OR ${col('description')} LIKE ? OR EXISTS (SELECT 1 FROM json_each(${safeTag}) WHERE value LIKE ?)${byAmount ? ` OR ${byAmount.sql}` : ''})`,
     )
-    binds.push(`%${q}%`, `%${q}%`, `%${q}%`)
+    binds.push(`%${q}%`, `%${q}%`, `%${q}%`, ...(byAmount?.binds ?? []))
   }
 
   // Multiple tags use OR logic: a transaction matching ANY selected tag is
@@ -782,7 +786,7 @@ wallet.get('/transactions', async (c) => {
   const conditions: string[] = [
     await viewCondition(c.env.DB, userId, view, 'transactions', binds),
   ]
-  applyFilters(c, 'transactions', conditions, binds)
+  applyFilters(c, userId, 'transactions', conditions, binds)
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
   // effective_amount is bound BEFORE the WHERE binds because its placeholder
@@ -820,7 +824,7 @@ wallet.get('/transactions/export', requireRecentAuth, async (c) => {
 
   const binds: unknown[] = []
   const conditions: string[] = [await viewCondition(c.env.DB, userId, view, 't', binds)]
-  applyFilters(c, 't', conditions, binds)
+  applyFilters(c, userId, 't', conditions, binds)
 
   // If the caller passes specific IDs, restrict to those (comma-separated).
   const ids = str(c.req.query('ids'))

@@ -81,7 +81,7 @@ Nested tree DnD (Task → child → grandchild + reorder within level) requires 
 - Edit transaction: same form, pre-filled
 - Delete transaction: undo-toast (single deletes are reversible; no confirm dialog)
 - List view: grouped by day, shows date header with day total
-- Filter bar: date range | type (all/income/expense/transfer) | category | account | tag(s) | free-text search (active filters shown as removable chips)
+- Filter bar: date range | type (all/income/expense/transfer) | category | account | tag(s) | free-text search over merchant, description and tags, or an exact amount (active filters shown as removable chips)
 - Summary row: total income, total expense, net for selected period (transfers excluded from totals)
 
 #### CSV Import flow
