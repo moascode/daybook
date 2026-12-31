@@ -393,8 +393,9 @@ deployment target but still running: it is the rollback of last resort.
 
 ### Released
 
-**Latest tag: `v3.28.0`** (2026-12-21): Reports hover values, category totals and
-peaks (FEAT-108, PR #314). `v3.27.0` shipped EP-05 security hardening (PR #303).
+**Latest tag: `v3.32.0`** (2026-12-31): transactions can be searched by amount
+(PR #322). `v3.31.0` added exclusions to rules (PR #321) and `v3.30.0` split-rule
+suggestions (PR #320), both the same day.
 The full table with dates and contents is in
 [`docs/archive/project-history.md`](docs/archive/project-history.md#release-record).
 
