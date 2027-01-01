@@ -537,6 +537,34 @@ function baselineMonthsShareValues(byMonth: Map<string, number>, totalSpendByMon
   return values
 }
 
+// ── Category drill-down ───────────────────────────────────────────────
+
+export interface TagSpend {
+  /** '' for transactions with no tag. */
+  tag: string
+  total: number
+  /** Aligned with the window's months. */
+  values: number[]
+}
+
+/**
+ * Spend per tag per month for one category's rows. A row with several tags
+ * counts in full under EACH, so tags can add up to more than the category.
+ */
+export function tagBreakdown(txns: Transaction[], months: string[]): TagSpend[] {
+  const byTag = new Map<string, number[]>()
+  for (const t of txns) {
+    const i = months.indexOf(monthKey(t.date))
+    if (i < 0) continue
+    for (const tag of t.tags.length > 0 ? new Set(t.tags) : ['']) {
+      let values = byTag.get(tag)
+      if (!values) byTag.set(tag, (values = months.map(() => 0)))
+      values[i] += spendAmount(t)
+    }
+  }
+  return [...byTag].map(([tag, values]) => ({ tag, values, total: sum(values) })).sort((a, b) => b.total - a.total)
+}
+
 // ── Net worth ─────────────────────────────────────────────────────────
 
 export interface NetWorthChange {

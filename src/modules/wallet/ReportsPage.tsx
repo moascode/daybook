@@ -13,11 +13,12 @@ import { SavingsRateCard } from '@/modules/wallet/reports/SavingsRateCard'
 import { WhatChanged } from '@/modules/wallet/reports/WhatChanged'
 import { CashFlowTable } from '@/modules/wallet/reports/CashFlowTable'
 import { CategoryTrends } from '@/modules/wallet/reports/CategoryTrends'
+import { CategoryDrilldown } from '@/modules/wallet/reports/CategoryDrilldown'
 import {
   anchorMonth, earliestMonth, startsPartWay, monthName, windowMonths, windowRangeLabel, windowPhrase,
   monthlyTotals, pickSeries, sum, average, trendGrowth,
   gapSentenceParts, savingsRate, savingsRateSeries, weakestMonths, savingsSentence, topOverBaselineCategory,
-  baselineMonths, categoryBaseline, categorySpendByMonthMap, categoryLabelInfo,
+  baselineMonths, categoryBaseline, categorySpendByMonthMap, categoryLabelInfo, categoryLabelKeyFor,
   whatChangedRows, cashFlowRows, totalKept, categoryTrendRows, netWorthChange,
   MIN_BASELINE_MONTHS,
   type PeriodSegment, type TrendMeasure,
@@ -45,6 +46,7 @@ export function ReportsPage() {
   const [accountsFailed, setAccountsFailed] = useState(false)
   const [categoriesFailed, setCategoriesFailed] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
+  const [drillKey, setDrillKey] = useState<string | null>(null)
 
   // Any of the three page-local loads failing is reported as one error state
   // (CLAUDE.md §10 "never fail silently") — Retry re-runs all three.
@@ -331,8 +333,19 @@ export function ReportsPage() {
             months={months}
             totalRow={trendTotal}
             anchorName={anchorName}
+            onSelect={setDrillKey}
           />
         </div>
+      )}
+
+      {drillKey !== null && (
+        <CategoryDrilldown
+          categoryKey={drillKey}
+          info={labelInfoFor(drillKey)}
+          months={months}
+          txns={ownTxns.filter((t) => categoryLabelKeyFor(t.categoryId, categories) === drillKey)}
+          onClose={() => setDrillKey(null)}
+        />
       )}
 
       <ExportModal
