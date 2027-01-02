@@ -16,13 +16,15 @@ interface CategoryTrendsProps {
   totalRow: CategoryTrendRow | null
   /** The anchor month's name (BUG-021), heading the column that used to say "This month". */
   anchorName: string
+  /** Opens the drill-down for one category. */
+  onSelect: (key: string) => void
 }
 
 const ROW_COLUMNS = '160px minmax(0,1fr) 108px 108px 100px 100px 80px'
 // The header row is hidden on phones, so each figure there carries its own label
 // and the category name takes a line of its own.
 const PHONE_COLUMNS = '1fr 1fr auto'
-export function CategoryTrends({ hasEnoughHistory, rows, totalRow, measure, onMeasureChange, windowLabel, months, anchorName }: CategoryTrendsProps) {
+export function CategoryTrends({ hasEnoughHistory, rows, totalRow, measure, onMeasureChange, windowLabel, months, anchorName, onSelect }: CategoryTrendsProps) {
   // The seven columns need more room than a tablet beside the sidebar has.
   const isMobile = useIsMobile('(max-width: 1180px)')
   return (
@@ -52,7 +54,7 @@ export function CategoryTrends({ hasEnoughHistory, rows, totalRow, measure, onMe
             <span className="num">Change</span>
           </div>}
           {rows.map((row) => (
-            <TrendRow key={row.key} testId="category-trend-row" row={row} measure={measure} months={months} anchorName={anchorName} isMobile={isMobile} />
+            <TrendRow key={row.key} onSelect={() => onSelect(row.key)} testId="category-trend-row" row={row} measure={measure} months={months} anchorName={anchorName} isMobile={isMobile} />
           ))}
           {totalRow && (
             <TrendRow testId="category-trend-total" row={measure === 'share' ? { ...totalRow, label: 'All spending (RM)' } : totalRow} measure="amount" months={months} anchorName={anchorName} isMobile={isMobile} />
@@ -70,18 +72,30 @@ interface TrendRowProps {
   months: string[]
   anchorName: string
   isMobile: boolean
+  /** Absent on the totals row. */
+  onSelect?: () => void
 }
 
-function TrendRow({ testId, row, measure, months, anchorName, isMobile }: TrendRowProps) {
+function TrendRow({ testId, row, measure, months, anchorName, isMobile, onSelect }: TrendRowProps) {
   const show = (v: number) => (measure === 'amount' ? formatMYR(v) : `${v.toFixed(1)}%`)
   const monthName = (m: string) => format(parseISO(`${m}-01`), months.length > 12 ? 'MMM yy' : 'MMM')
   const peak = row.peak && `${show(row.peak.value)} · ${monthName(row.peak.month)}`
   return (
-    <div className="lrow" style={{ gridTemplateColumns: isMobile ? PHONE_COLUMNS : ROW_COLUMNS }} data-testid={testId}>
+    <div
+      className="lrow"
+      style={{ gridTemplateColumns: isMobile ? PHONE_COLUMNS : ROW_COLUMNS, cursor: onSelect ? 'pointer' : undefined }}
+      data-testid={testId}
+      // The sparkline keeps its own tap for values; the name button below carries the keyboard path.
+      onClick={onSelect && ((e) => { if (!(e.target as Element).closest('.chart')) onSelect() })}
+    >
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s3)', minWidth: 0, gridColumn: isMobile ? '1 / -1' : undefined }}>
         <span className="cat-dot" style={{ background: row.color }} />
         <div style={{ minWidth: 0 }}>
-          <span className="tname" style={{ fontSize: 'var(--t-sm)', display: 'block' }}>{row.label}</span>
+          {onSelect ? (
+            <button type="button" className="tname" style={{ fontSize: 'var(--t-sm)', display: 'block', textAlign: 'left' }}>{row.label}</button>
+          ) : (
+            <span className="tname" style={{ fontSize: 'var(--t-sm)', display: 'block' }}>{row.label}</span>
+          )}
           {isMobile && peak && <span className="card-sub" style={{ display: 'block' }} data-testid="trend-peak">Peak {peak}</span>}
         </div>
       </div>

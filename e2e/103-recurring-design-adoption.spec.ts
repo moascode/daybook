@@ -264,6 +264,7 @@ test.describe('103 — Recurring: exact mock parity (band, calendar, price rises
     // must never appear, even though the SAME day-of-month shows real dots
     // for the backdated fixture rules above.
     const todayDay = Number(businessToday().slice(8, 10))
+    test.skip(todayDay === 1, 'no earlier day this month on the 1st')
     const yesterday = businessDatePlus(-1)
     const sameMonth = yesterday.slice(0, 7) === businessToday().slice(0, 7)
     const noDotDay = sameMonth ? dayOf(yesterday) : Math.max(1, todayDay - 1)

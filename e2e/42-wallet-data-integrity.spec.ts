@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { businessDatePlus } from './helpers'
 
 const API = '/api'
 
@@ -64,7 +65,7 @@ test.describe('42 — Wallet data integrity', () => {
     expect(bad.status()).toBe(400)
 
     const good = await page.request.post(`${API}/recurring-transactions`, {
-      data: { accountId: acct.id, amount: 50, merchant: 'Rent', type: 'expense', frequency: 'monthly', nextDueDate: '2026-01-01' },
+      data: { accountId: acct.id, amount: 50, merchant: 'Rent', type: 'expense', frequency: 'monthly', nextDueDate: businessDatePlus(-30) },
     })
     expect(good.status()).toBe(201)
     await ctx.close()
